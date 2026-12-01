@@ -14,6 +14,9 @@
 #   --baum <verz>  --branch <name>      Bauverzeichnis bzw. Branch fuer diesen Aufruf
 #   --lauf <name>                       diesen Lauf statt des juengsten
 #
+# Schluessel: ist ecdk nicht gesetzt, fragt signup-alle einmal danach und
+# reicht ihn an alle Aufrufe weiter (siehe "Schluessel" unten).
+#
 # Normalerweise wird uebersprungen, was auf dem Zielserver schon liegt, und
 # zwar **bevor** gepackt wird. Nach einem Abbruch mitten im Lauf genuegt es
 # daher, das Skript einfach noch einmal zu starten.
@@ -336,6 +339,27 @@ if [ -n "$fehlend" ]; then
     exit 1
 fi
 
+# --- Schluessel -------------------------------------------------------------
+# /usr/bin/sign (auf dem Buildhost, nicht in diesem Repo) nimmt den
+# Schluessel aus der Umgebungsvariable ecdk. Fehlt sie, wird hier EINMAL
+# gefragt und der Wert an alle Aufrufe weitergereicht, statt dass sign je
+# Domaene fragt. Ohne Terminal, etwa in einer Pipe: Abbruch, bevor etwas
+# gepackt wird. SIGNUP_OHNE_SCHLUESSEL=1 laedt ohne zu fragen, das Manifest
+# bleibt dann unsigniert.
+if [ -z "${ecdk:-}" ] && [ "${SIGNUP_OHNE_SCHLUESSEL:-0}" != 1 ]; then
+    if [ -t 0 ]; then
+        printf 'ecdk ist nicht gesetzt. Schluessel eingeben (wird nicht angezeigt): ' >&2
+        IFS= read -r -s ecdk || ecdk=""
+        echo >&2
+        [ -n "$ecdk" ] || { echo "Kein Schluessel eingegeben, nichts hochgeladen." >&2; exit 1; }
+        export ecdk
+    else
+        echo "ecdk ist nicht gesetzt und es gibt kein Terminal zum Fragen. Nichts hochgeladen." >&2
+        echo "Entweder ecdk setzen oder SIGNUP_OHNE_SCHLUESSEL=1 (unsigniert hochladen)." >&2
+        exit 1
+    fi
+fi
+
 # --- hochladen ------------------------------------------------------------
 # Die Dateiliste des Zielservers EINMAL holen und an alle Aufrufe
 # durchreichen. Sonst baut jeder der knapp 90 Aufrufe eine eigene
@@ -360,11 +384,15 @@ else
 fi
 
 fehler=0
-while read -r site sub extra; do
+# Die Liste kommt ueber Kanal 3, nicht ueber die Standardeingabe. Die
+# gehoert dem Terminal: /usr/bin/sign liest dort den Schluessel, wenn ecdk
+# fehlt. Am 01.12.2026 las es stattdessen die naechste Zeile dieser Liste
+# ("Error reading secret").
+while read -r -u 3 site sub extra; do
     [ -n "${site:-}" ] || continue
     "$hier/signup" "$dest" "$buildtree" "$flavour" "$site" "$sub" ${extra:-} \
         || { echo "FEHLER bei $site/$sub" >&2; fehler=$((fehler + 1)); }
-done <<EOF
+done 3<<EOF
 $domaenen
 EOF
 
