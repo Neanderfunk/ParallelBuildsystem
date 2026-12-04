@@ -4,8 +4,8 @@
 # bauen. Im Vordergrund dieses Fensters, ohne tmux; Strg-C bricht genau
 # diesen Lauf ab und keinen anderen.
 #
-#   scripts/bau broken      Multidomain 2025.1 (next), Branch broken, <JJMMTTHH>bro
-#   scripts/bau stable      Multidomain 2025.1 (next), Branch stable, <JJMMTTHH>sta
+#   scripts/bau broken      Multidomain v2025.1.x   , Branch broken, <JJMMTTHH>bro
+#   scripts/bau stable      Multidomain v2025.1.x   , Branch stable, <JJMMTTHH>sta
 #   scripts/bau sackgasse   Sackgasse 2021.x, alle aktiven Domains, <JJMMTTHH>sg
 #
 #   --ohne-pull   den Stand nicht holen (etwa um einen abgebrochenen Lauf
