@@ -67,8 +67,8 @@ main ()
   # 1. Laeuft hier schon etwas?
   local LAUFEND
   if [ "$ART" = sackgasse ]; then
-    # build-local.sh haelt build.lock, solange der docker-Client laeuft; der
-    # Prozess selbst heisst nach dem exec "docker".
+    # build-local.sh haelt build.lock, solange es laeuft (die Shell und der
+    # docker-Client darin), bis nach der Buildbot-Signatur.
     if [ -e "$DIR/build.lock" ] && ! flock -n "$DIR/build.lock" true; then
       LAUFEND="build.lock gesperrt"
     else
