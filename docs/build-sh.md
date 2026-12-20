@@ -222,8 +222,11 @@ Später Geladenes gewinnt.
      für die Gluon-Version), Branch aus Spalte 2 der Sites-Datei, Quelle
      `GLUON_REPO` (Vorgabe GitHub). Ein vorhandener Baum bleibt, wie er ist;
      auf Stand bringt ihn `GITRESET`
-4. `tests/check-site-conf.sh --optional` – Lua-Syntax von site.conf und
-   image-customization.lua (ohne Lua nur Warnung)
+4. `tests/check-site-conf.sh --optional` – Lua-Syntax von site.conf,
+   domains/*.conf und image-customization.lua samt ihren include()-Teilen
+   (ohne Lua nur Warnung). Gluons semantische Prüfung ohne Bau: von Hand
+   `tests/check-site-gluon2025.sh <gluon> <assemblierte-site> [feeds ...]`,
+   Aufruf im Kopf des Skripts
 5. SBRANCH bestimmen, Sites-Datei parsen, `release_name_check` (der
    Release-Name darf noch nicht vergeben sein, siehe 3.2
    `RELEASE_CHECK_URL`), Targets auflösen

@@ -10,9 +10,13 @@
 #
 #   tests/check-site-gluon2025.sh <gluon-2025.1-baum> <assemblierte-site> [weitere-feeds...]
 #
-# Beispiel:
-#   tests/check-site-gluon2025.sh ~/gluon-2025.1/gluon \
-#       ~/gluon-testbuild/repo/assembled/21_dias/21_dias
+# Beispiel (Multidomain, nach einem Lauf liegt die Site unter assembled/):
+#   tests/check-site-gluon2025.sh /pfad/zu/gluon \
+#       assembled/multidomain/ffnef-multi packages/community packages/neanderfunk
+#
+# Hat die Site ein domains/, werden auch die Domain-Dateien gewandelt und
+# nach lib/gluon/domains/ gelegt; check-site.lua prueft dann wie im Bau jede
+# Domain zusammen mit der Site.
 #
 # Wichtig: gemeldet werden auch Pakete, die wir gar nicht einsetzen - jede
 # check_site.lua im Baum wird ausgefuehrt. Die Meldung "expected
@@ -72,6 +76,22 @@ fi
              print(require('jsonc').stringify(assert(dofile('scripts/site_config.lua'))(os.getenv('GLUON_SITE_CONFIG'))))" \
 ) > "$ARBEIT/root/lib/gluon/site.json"
 echo "Selbsttest bestanden: fehlender site_code wird erkannt."
+
+# Multidomain: Domain-Dateien wie Gluons gluon-site wandeln. Erst nach dem
+# Selbsttest, der nur die Site betrachtet.
+if [ -d "$SITE/domains" ]; then
+  mkdir -p "$ARBEIT/root/lib/gluon/domains"
+  N=0
+  for D in "$SITE"/domains/*.conf; do
+    [ -f "$D" ] || continue
+    ( cd "$GLUON" && GLUON_SITEDIR="$SITE" GLUON_SITE_CONFIG="domains/$(basename "$D")" \
+      "$LUA" -e "package.path='$ARBEIT/?.lua;'..package.path
+                 print(require('jsonc').stringify(assert(dofile('scripts/site_config.lua'))(os.getenv('GLUON_SITE_CONFIG'))))" \
+    ) > "$ARBEIT/root/lib/gluon/domains/$(basename "$D" .conf).json"
+    N=$(( N + 1 ))
+  done
+  echo "Multidomain: $N Domain-Dateien gewandelt, check-site prueft jede davon."
+fi
 echo
 
 OHNE=0; MIT=0
