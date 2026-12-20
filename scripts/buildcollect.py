@@ -34,7 +34,7 @@ frueheren Laeufen vergleichbar; steal wird nur ausgewiesen, nicht in die
 Empfehlung eingerechnet.
 
 Wartende Prozesse und Druck (Spalten running, blocked, psi_*): Die Last auf
-Unser Bauhost lag bei 22 % CPU trotzdem bei 48 - Prozesse, die im Kernel warten
+unserem Bauhost lag bei 22 % CPU trotzdem bei 48 - Prozesse, die im Kernel warten
 (Zustand D), belegen keine CPU und zeigen sich im iowait-Mittel kaum.
 procs_running/procs_blocked aus /proc/stat sind die Momentwerte dazu, PSI
 (/proc/pressure/{cpu,io,memory}) sagt, welcher Anteil der Zeit durch Warten
@@ -49,7 +49,7 @@ psi-Spalten leer.
 
 Schreiblast je Worker (Dateien <lauf>.io.csv und <lauf>.io-top.csv neben der
 CSV): Die Platte allein sagt nicht, wer schreibt. In 26111822bro schrieb
-Unser Bauhost zweimal je eine halbe Stunde 150-160 MB/s bei 6-16 aktiven Kernen,
+unser Bauhost zweimal je eine halbe Stunde 150-160 MB/s bei 6-16 aktiven Kernen,
 waehrend die ersten Key-Schritte liefen - zuordnen liess sich das nicht.
 Jetzt wird jede Sekunde /proc/<pid>/io aller eigenen Prozesse gelesen und
 ueber die Session summiert: jeder Worker ist per setsid eine eigene Session,
