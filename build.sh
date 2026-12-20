@@ -1263,7 +1263,7 @@ determine_sbranch ()
   fi
 }
 
-# Ein Release-Name gehoert genau einem Bau (adorfer 18.11.2026). Anlass: ein
+# Ein Release-Name gehoert genau einem Bau (Entscheidung 18.11.2026). Anlass: ein
 # Multi-Domain-Testbau lief unter dem Namen des ausgerollten Single-Domain-
 # stable, weil SBRANCH_FIXED in einer liegengebliebenen build.local.conf
 # stand. Karte, Statistik und Fehlersuche warfen danach beide zusammen.
@@ -1883,7 +1883,7 @@ net_say ()
 #    Einschlafen gibt er auf. Gedacht fuer Bauarbeiten am Verteiler, einen
 #    abgeschalteten Switch oder eine Routingstoerung, die sind meist nach
 #    einer Stunde vorbei. Anlass war der 11.09.2026: ein nachtlicher Ausfall
-#    am Standort von wir-horst beendete den Lauf im golden tree.
+#    am Standort unseres Bauhosts beendete den Lauf im golden tree.
 #    Ist das Netz dagegen da und der Schritt scheitert trotzdem immer wieder
 #    mit einem Netzfehler (Quelle weg, Hash passt nicht), hilft Warten nicht:
 #    Aufgabe nach den Versuchen aus 2.
@@ -2085,10 +2085,11 @@ prepare_gluon_tree ()
     echo "Setze den Gluon-Baum auf $(gluon_target_ref "$GLUONBRANCH") zurueck ..."
     rm -rf .git/rebase-apply
     # Hinweis: das stellt nur versionierte Dateien wieder her. Den Gluon-Baum
-    # zusaetzlich aufzuraeumen unterbleibt bewusst: "make clean" laeuft vor den
-    # post-update-Patches, die Target-Dateien, die erst ein Patch anlegt
-    # (targets/ipq807x-generic, targets/ipq40xx-chromium), muessen also aus dem
-    # vorigen Lauf ueberleben. Alle Patches am Gluon-Baum in die
+    # zusaetzlich aufzuraeumen unterbleibt bewusst: "make clean" laeuft fuer
+    # Targets, die Gluon schon kennt, vor den post-update-Patches; Dateien, die
+    # erst ein Patch anlegt, muessen also aus dem vorigen Lauf ueberleben
+    # (Targets, die erst ein Patch registriert, raeumt CLEAN_LATER danach auf,
+    # siehe unten). Alle Patches am Gluon-Baum in die
     # pre-update-Phase zu verlegen, wuerde das beheben; bis dahin machte ein
     # Aufraeumen hier "make clean" fuer diese Targets kaputt.
     git reset --hard "$(gluon_target_ref "$GLUONBRANCH")"
@@ -2151,8 +2152,8 @@ prepare_gluon_tree ()
 
   # Gluons "make clean" gilt je Target, es muss also fuer jedes einzeln laufen.
   #
-  # Targets, die erst ein post-update-Patch registriert (qualcommax-ipq50xx,
-  # -ipq60xx in -next), kennt Gluon an dieser Stelle noch nicht, und "make
+  # Targets, die erst ein post-update-Patch registriert (bei uns
+  # qualcommax-ipq50xx und -ipq60xx), kennt Gluon an dieser Stelle noch nicht, und "make
   # clean" braeche bei ihnen ab ("make config" listet die bekannten Targets und
   # scheitert). Ob Gluon ein Target kennt, entscheidet "make list-targets",
   # nicht die Datei targets/<target>: der Reset oben stellt targets/targets.mk
@@ -2239,7 +2240,7 @@ build_site_target ()
     JOB_COUNT="$(( $(getconf _NPROCESSORS_ONLN) * MAKE_J_FACTOR ))"
     # Im Parallelbetrieb teilen sich die Worker die Maschine. Mit dem vollen
     # Wert je Worker stritten sich in den Kompilierschueben bis zu Worker x
-    # Kerne x Faktor Jobs um die Kerne (wir-horst: 6 x 72 = 432 auf 36,
+    # Kerne x Faktor Jobs um die Kerne (unser Bauhost: 6 x 72 = 432 auf 36,
     # vmstat r bis 95). Der golden tree im Hauptprozess behaelt den vollen
     # Wert, er baut allein. Ein ausdrueckliches MAKE_J_VAL gilt unveraendert.
     if [ -n "$WORKER_TARGET" ] && (( ${PAR_WORKERS:-1} > 1 )); then
@@ -2472,10 +2473,10 @@ PYEOF
 #
 #   gluon, gluon_base   Gluons eigene Pakete
 #   community           freifunk-gluon/community-packages
-#   neanderfunk         unser eigener Feed, 13 Pakete
+#   neanderfunk         unser eigener Feed
 #   base, packages, ... was OpenWrt fuer diesen Bau uebersetzt hat
 #
-# Damit war bisher keines unserer 13 Pakete auf einem Knoten nachinstallierbar.
+# Damit war bisher keines unserer Pakete auf einem Knoten nachinstallierbar.
 #
 # Je Target, nicht einmal am Ende: bei MAKECLEAN=true reicht "make clean" an
 # OpenWrt durch und raeumt bin/ vollstaendig weg, der naechste Target-Bau faende
@@ -2913,7 +2914,7 @@ check_targets_known ()
 #
 # Ohne das sieht ein Collector nur Systemlast und kann eine untaetige
 # prepare-Phase nicht von einem seriellen Imagebau unterscheiden - genau daran
-# ist die erste Lastmessung auf wir-horst gescheitert: sie traf die
+# ist die erste Lastmessung auf unserem Bauhost gescheitert: sie traf die
 # prepare-Phase, und aufgefallen ist das nur, weil die aktiven Kerne nie ueber
 # 2,2 stiegen.
 #
@@ -3346,7 +3347,7 @@ PAR_END_EPOCH=""
 # Ordnet die Targets fuer die Warteschlange: die laengsten zuerst (LPT,
 # "longest processing time first"). Sonst startet ein grosses Target womoeglich
 # als letztes und laeuft allein weiter, waehrend die anderen Worker schon
-# fertig sind - auf wir-horst lief so die zweite Welle 13-18 min mit 2 von 6
+# fertig sind - auf unserem Bauhost lief so die zweite Welle 13-18 min mit 2 von 6
 # Workern. Die Dauer ist der Mittelwert der Bauschritte des Targets in dessen
 # juengstem frueheren Lauf laut BUILD_TIMES_FILE. Targets ohne Vorgeschichte
 # kommen nach vorn: unbekannt kann auch gross heissen. Gibt die Targets
@@ -3507,7 +3508,7 @@ build_parallel ()
   # Der Hauptprozess wartet jetzt nur noch auf die Worker und meldet sich ab.
   # Blieb seine Statusdatei auf "golden" stehen, verwarf der Collector jede
   # Probe des Parallelbetriebs (Bedingung: niemand in golden/prepare) - im
-  # ersten Lauf auf wir-horst gab es so 0 von 6887 Proben mit allen Workern belegt.
+  # ersten Lauf auf unserem Bauhost gab es so 0 von 6887 Proben mit allen Workern belegt.
   status_clear
 
   # Die Worker reichen openwrt/dl aus dem golden tree durch (OVL_SHARE in

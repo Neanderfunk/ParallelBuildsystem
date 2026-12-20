@@ -10,7 +10,7 @@ build.sh). Bei SIGTERM wertet es aus und schreibt eine Empfehlung fuer die
 Worker-Zahl des NAECHSTEN Laufs - "Feintuning mit einem Lauf Versatz".
 
 Warum die Phasen: Systemlast allein laesst sich nicht deuten. Die erste
-Lastmessung auf wir-horst traf die untaetige prepare-Phase statt eines
+Lastmessung auf unserem Bauhost traf die untaetige prepare-Phase statt eines
 Imagebaus; aufgefallen ist das nur an einem Detail.
 
 Warum nur Proben, bei denen ALLE Worker belegt sind: beim Hochfahren starten die Worker
@@ -28,13 +28,13 @@ Worker-Zahl ist Hochfahren (Startversatz) und Auslaufen der Warteschlange.
 
 Steal time (Spalte "steal", Kerne): Zeit, in der der Hypervisor die vCPUs
 des Gastes anderen Lasten gegeben hat. Der Gast sieht diese Lasten sonst
-nicht - auf wir-horst (KVM-Gast) eine Quelle fuer Streuung zwischen Laeufen.
+nicht - auf unserem Bauhost (KVM-Gast) eine Quelle fuer Streuung zwischen Laeufen.
 "aktiv" enthaelt steal weiterhin (wie iowait), die Werte bleiben mit
 frueheren Laeufen vergleichbar; steal wird nur ausgewiesen, nicht in die
 Empfehlung eingerechnet.
 
 Wartende Prozesse und Druck (Spalten running, blocked, psi_*): Die Last auf
-wir-horst lag bei 22 % CPU trotzdem bei 48 - Prozesse, die im Kernel warten
+Unser Bauhost lag bei 22 % CPU trotzdem bei 48 - Prozesse, die im Kernel warten
 (Zustand D), belegen keine CPU und zeigen sich im iowait-Mittel kaum.
 procs_running/procs_blocked aus /proc/stat sind die Momentwerte dazu, PSI
 (/proc/pressure/{cpu,io,memory}) sagt, welcher Anteil der Zeit durch Warten
@@ -49,7 +49,7 @@ psi-Spalten leer.
 
 Schreiblast je Worker (Dateien <lauf>.io.csv und <lauf>.io-top.csv neben der
 CSV): Die Platte allein sagt nicht, wer schreibt. In 26111822bro schrieb
-wir-horst zweimal je eine halbe Stunde 150-160 MB/s bei 6-16 aktiven Kernen,
+Unser Bauhost zweimal je eine halbe Stunde 150-160 MB/s bei 6-16 aktiven Kernen,
 waehrend die ersten Key-Schritte liefen - zuordnen liess sich das nicht.
 Jetzt wird jede Sekunde /proc/<pid>/io aller eigenen Prozesse gelesen und
 ueber die Session summiert: jeder Worker ist per setsid eine eigene Session,
@@ -498,7 +498,7 @@ else:
                  "Kerne, Platte %.0f %% - es ist Luft, ein Worker mehr" % (A * 100, I, M))
         # Wellen: Ein Worker baut ein Target ueber alle Domains, T Targets auf
         # W Worker ergeben ceil(T/W) Wellen. Ein Worker mehr, der keine Welle
-        # spart, verlaengert nur den Leerlauf am Ende (Lauf 3 auf wir-horst:
+        # spart, verlaengert nur den Leerlauf am Ende (Lauf 3 auf unserem Bauhost:
         # 8 Targets, 6 -> 7 Worker waeren weiter 2 Wellen gewesen, mit einem
         # Target allein in der zweiten). Also gleich die kleinste Zahl, die
         # eine Welle spart - hier ausnahmsweise mehr als +1, weil sich die
