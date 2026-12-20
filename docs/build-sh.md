@@ -323,11 +323,11 @@ Später Geladenes gewinnt.
   Fortsetzung mit anderen Eingaben ist keine. Typischer Fall: `git pull`
   zwischen Abbruch und `--resume`. Die Meldung nennt `--restart` als Ausweg,
   und darüber steht, was sich geändert hat: `targets: a b -> a b c`,
-  `changed: templates/common/modules`, `added:`/`removed:`. Die Grundlage
+  `geaendert: templates/common/modules`, `neu:`/`entfernt:`. Die Grundlage
   dafür ist `images/running/.build-fingerprint`: dieselben Eingaben, je Posten
   eine Zeile. Konfigurationsdateien stehen dort nur mit Hash, weil `running/`
   über den Webserver lesbar sein kann.
-- Bei `--resume` zeigt die Zeile „Firmware version (SBRANCH)“ keinen frisch
+- Bei `--resume` zeigt die Zeile „Firmware-Version (SBRANCH)“ keinen frisch
   berechneten Wert. Es gilt der aus der Zustandsdatei, `Release:` darunter.
   Automatisch fällt `--resume` bewusst **nicht** darauf zurück, weil das
   womöglich Stunden fertiger Images wegwerfen würde.

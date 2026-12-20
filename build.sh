@@ -57,7 +57,7 @@ trap on_error ERR
 
 abort ()
 {
-  echo >&2 && echo "Error in script \"$0\": $*" >&2
+  echo >&2 && echo "Fehler in Skript \"$0\": $*" >&2
   exit 1
 }
 
@@ -80,16 +80,16 @@ read_uptime_as_integer ()
 
   local UPTIME_AS_FLOATING_POINT=${PROC_UPTIME_COMPONENTS[0]}
 
-  # The /proc/uptime format is not exactly documented, so I am not sure whether
-  # there will always be a decimal part. Therefore, capture the integer part
-  # of a value like "123" or "123.45".
-  # I hope /proc/uptime never yields a value like ".12" or "12.", because
-  # the following code does not cope with those.
+  # Das Format von /proc/uptime ist nicht genau dokumentiert, ich bin mir also
+  # nicht sicher, ob es immer einen Nachkommateil gibt. Deshalb wird der
+  # ganzzahlige Teil eines Werts wie "123" oder "123.45" herausgegriffen.
+  # Hoffentlich liefert /proc/uptime nie einen Wert wie ".12" oder "12.", denn
+  # damit kommt der folgende Code nicht zurecht.
 
   local REGEXP="^([0-9]+)(\\.[0-9]+)?\$"
 
   if ! [[ $UPTIME_AS_FLOATING_POINT =~ $REGEXP ]]; then
-    abort "Error parsing this uptime value: $UPTIME_AS_FLOATING_POINT"
+    abort "Fehler beim Auswerten dieses Uptime-Werts: $UPTIME_AS_FLOATING_POINT"
   fi
 
   UPTIME=${BASH_REMATCH[1]}
@@ -100,25 +100,25 @@ get_human_friendly_elapsed_time ()
   local -i SECONDS="$1"
 
   if (( SECONDS <= 59 )); then
-    ELAPSED_TIME_STR="$SECONDS seconds"
+    ELAPSED_TIME_STR="$SECONDS Sekunden"
     return
   fi
 
   local -i V="$SECONDS"
 
-  ELAPSED_TIME_STR="$(( V % 60 )) seconds"
+  ELAPSED_TIME_STR="$(( V % 60 )) Sekunden"
 
   V="$(( V / 60 ))"
 
-  ELAPSED_TIME_STR="$(( V % 60 )) minutes, $ELAPSED_TIME_STR"
+  ELAPSED_TIME_STR="$(( V % 60 )) Minuten, $ELAPSED_TIME_STR"
 
   V="$(( V / 60 ))"
 
   if (( V > 0 )); then
-    ELAPSED_TIME_STR="$V hours, $ELAPSED_TIME_STR"
+    ELAPSED_TIME_STR="$V Stunden, $ELAPSED_TIME_STR"
   fi
 
-  printf -v ELAPSED_TIME_STR  "%s (%'d seconds)"  "$ELAPSED_TIME_STR"  "$SECONDS"
+  printf -v ELAPSED_TIME_STR  "%s (%'d Sekunden)"  "$ELAPSED_TIME_STR"  "$SECONDS"
 }
 
 
@@ -175,7 +175,7 @@ sanitize_path ()
   fi
 
   if (( ${#KEPT[@]} == 0 )); then
-    abort "Cleaning the PATH would leave it empty. Entries: $PATH"
+    abort "Nach dem Aufraeumen waere der PATH leer. Eintraege: $PATH"
   fi
 
   local OLD_PATH="$PATH"
@@ -183,11 +183,11 @@ sanitize_path ()
   PATH="${PATH%:}"
   export PATH
 
-  echo "Removed ${#DROPPED[@]} unusable PATH entry/entries for this build:"
+  echo "Fuer diesen Build ${#DROPPED[@]} unbrauchbare(n) PATH-Eintrag/-Eintraege entfernt:"
   for ENTRY in "${DROPPED[@]}"; do
     echo "  $ENTRY"
   done
-  echo "  (relative, empty or containing a space - \"find -execdir\" refuses to run with those)"
+  echo "  (relativ, leer oder mit Leerzeichen - \"find -execdir\" verweigert damit die Arbeit)"
   unset OLD_PATH
 }
 
@@ -209,7 +209,7 @@ detect_timestamp_awk ()
     fi
   done
 
-  echo "Note: no awk with strftime found, the build logs get no timestamps."
+  echo "Hinweis: kein awk mit strftime gefunden, die Build-Logs bekommen keine Zeitstempel."
 }
 
 
@@ -523,7 +523,7 @@ write_build_info ()
     fi
   } > "$INFO"
 
-  echo "Provenance written to \"$INFO\"."
+  echo "Herkunft geschrieben nach \"$INFO\"."
 }
 
 # Mit Target: das Log genau eines Bauschritts, build-<target>.log. Ohne: das
@@ -645,8 +645,8 @@ drop_target_log_parts ()
   done
   rm -f -- "$SANDBOX_DIR/assembled/$TEMPLATE_NAME/$SITE_CODE/build.log"
 }
-# Default values for every setting that build.conf may override. They are
-# defined here so that build.sh still runs if no configuration file exists.
+# Vorgabewerte fuer jede Einstellung, die build.conf ueberschreiben darf. Sie
+# greifen fuer alles, was build.conf nicht setzt.
 set_config_defaults ()
 {
   SBRANCH_MODE="date"
@@ -781,10 +781,10 @@ check_gluon_pin ()
   local GLUONBRANCH="$1"
   [ -n "$GLUON_COMMIT" ] || return 0
   git -C "$GLUON_DIR" cat-file -e "$GLUON_COMMIT^{commit}" 2>/dev/null \
-    || abort "GLUON_COMMIT $GLUON_COMMIT does not exist in the Gluon tree (after git fetch)."
+    || abort "GLUON_COMMIT $GLUON_COMMIT gibt es im Gluon-Baum nicht (nach git fetch)."
   git -C "$GLUON_DIR" merge-base --is-ancestor "$GLUON_COMMIT" "origin/$GLUONBRANCH" \
-    || abort "GLUON_COMMIT $GLUON_COMMIT is not on branch $GLUONBRANCH (column 2 of the sites file)."
-  echo "Gluon pinned to $GLUON_COMMIT (branch $GLUONBRANCH)."
+    || abort "GLUON_COMMIT $GLUON_COMMIT liegt nicht auf dem Branch $GLUONBRANCH (Spalte 2 der sites-Datei)."
+  echo "Gluon gepinnt auf $GLUON_COMMIT (Branch $GLUONBRANCH)."
 }
 
 # Editor-Reste (SITE_COPY_EXCLUDES, etwa modules~) bleiben aussen vor, sonst
@@ -1052,21 +1052,21 @@ ensure_gluon_tree ()
   local REPO="${GLUON_REPO:-https://github.com/freifunk-gluon/gluon.git}"
   local BRANCH
   BRANCH="$(awk '!/^[[:space:]]*#/ && NF { print $2; exit }' "$SITES_FILE")"
-  [ -n "$BRANCH" ] || abort "No Gluon tree at \"$DIR\", and no Gluon branch found in column 2 of \"$SITES_FILE\" to clone it from."
+  [ -n "$BRANCH" ] || abort "Kein Gluon-Baum unter \"$DIR\", und in Spalte 2 von \"$SITES_FILE\" steht kein Gluon-Branch, von dem er sich klonen liesse."
   if [ -e "$DIR" ]; then
-    abort "\"$DIR\" exists but is not a git checkout. Remove it; build.sh then clones Gluon ($BRANCH) itself."
+    abort "\"$DIR\" existiert, ist aber kein Git-Checkout. Entfernen; build.sh klont Gluon ($BRANCH) dann selbst."
   fi
 
-  echo "No Gluon tree yet - cloning $REPO (branch $BRANCH) into \"$DIR\" ..."
+  echo "Noch kein Gluon-Baum - klone $REPO (Branch $BRANCH) nach \"$DIR\" ..."
   local CMD
   printf -v CMD "git clone --branch %q -- %q %q"  "$BRANCH"  "$REPO"  "$DIR"
   net_retry "git clone gluon" "$CMD" \
-    || abort "Cloning Gluon failed (git clone --branch $BRANCH $REPO). Check the network, or clone it by hand into \"$DIR\"."
+    || abort "Klonen von Gluon gescheitert (git clone --branch $BRANCH $REPO). Netz pruefen oder von Hand nach \"$DIR\" klonen."
 }
 
-# Prints the given path as an absolute one, without requiring the file to exist
-# yet. A relative path is resolved against the current working directory, which
-# is still the one the user called build.sh from.
+# Gibt den Pfad absolut aus, ohne dass die Datei schon existieren muss. Ein
+# relativer Pfad wird gegen das aktuelle Arbeitsverzeichnis aufgeloest, und das
+# ist noch das, aus dem build.sh aufgerufen wurde.
 to_absolute_path ()
 {
   local FILE_PATH="$1"
@@ -1078,30 +1078,32 @@ to_absolute_path ()
   fi
 }
 
-# Sources one configuration file, aborting if it is missing. The three
-# configurations are passed on the command line, so a wrong path is a mistake
-# worth stopping for rather than silently falling back to defaults.
+# Liest eine Konfigurationsdatei ein und bricht ab, wenn sie fehlt. Die drei
+# Konfigurationen kommen ueber die Kommandozeile, ein falscher Pfad ist also ein
+# Fehler, fuer den sich das Anhalten lohnt, statt still auf die Vorgabewerte
+# zurueckzufallen.
 source_config_file ()
 {
   local KIND="$1"
   local CONFIG_FILE="$2"
 
   if [ ! -f "$CONFIG_FILE" ]; then
-    abort "The $KIND configuration \"$CONFIG_FILE\" does not exist."
+    abort "Die $KIND-Konfiguration \"$CONFIG_FILE\" gibt es nicht."
   fi
 
-  echo "Reading the $KIND configuration from \"$CONFIG_FILE\" ..."
+  echo "Lese die $KIND-Konfiguration aus \"$CONFIG_FILE\" ..."
   source "$CONFIG_FILE"
 }
 
-# Reads the build configuration: built-in defaults first, then the given file,
-# then the optional machine-local overrides in build.local.conf.
+# Liest die Build-Konfiguration: erst die eingebauten Vorgaben, dann die
+# angegebene Datei, dann die optionalen hostlokalen Ueberschreibungen in
+# build.local.conf.
 load_build_config ()
 {
   set_config_defaults
   source_config_file build "$1"
 
-  # Machine-local overrides, not tracked in Git.
+  # Hostlokale Ueberschreibungen, nicht in Git versioniert.
   local LOCAL_CONFIG_FILE="$SANDBOX_DIR/build.local.conf"
 
   # Fuer release_name_check: kam ein festes Release erst aus build.local.conf?
@@ -1109,7 +1111,7 @@ load_build_config ()
   local MODE_VORHER="$SBRANCH_MODE" FIXED_VORHER="$SBRANCH_FIXED"
 
   if [ -f "$LOCAL_CONFIG_FILE" ]; then
-    echo "Reading the local build configuration from \"$LOCAL_CONFIG_FILE\" ..."
+    echo "Lese die lokale Build-Konfiguration aus \"$LOCAL_CONFIG_FILE\" ..."
     source "$LOCAL_CONFIG_FILE"
     if [ "$SBRANCH_MODE" != "$MODE_VORHER" ] || [ "$SBRANCH_FIXED" != "$FIXED_VORHER" ]; then
       SBRANCH_FROM_LOCAL=true
@@ -1117,19 +1119,19 @@ load_build_config ()
   fi
 }
 
-# Reads the target configuration, which only holds GLUON_TARGETS.
+# Liest die Target-Konfiguration, die nur GLUON_TARGETS enthaelt.
 load_targets_config ()
 {
   GLUON_TARGETS=()
   source_config_file target "$1"
 
   if (( ${#GLUON_TARGETS[@]} == 0 )); then
-    abort "GLUON_TARGETS is empty in \"$1\"."
+    abort "GLUON_TARGETS ist leer in \"$1\"."
   fi
 }
 
-# Reads the domain configuration: which sites file to use, and which of its
-# domains to build.
+# Liest die Domain-Konfiguration: welche sites-Datei gilt und welche ihrer
+# Domains gebaut werden.
 load_domains_config ()
 {
   SITES_FILE=""
@@ -1139,28 +1141,29 @@ load_domains_config ()
   source_config_file domain "$1"
 
   if [ -z "$SITES_FILE" ]; then
-    abort "SITES_FILE is not set in \"$1\"."
+    abort "SITES_FILE ist in \"$1\" nicht gesetzt."
   fi
 
-  # A relative SITES_FILE is resolved against the directory of build.sh, so that
-  # the domain configuration does not depend on the current working directory.
+  # Ein relatives SITES_FILE wird gegen SANDBOX_DIR aufgeloest, das
+  # Konfigurationsverzeichnis (aus dem build.sh gestartet wird), und sofort
+  # absolut gemacht: spaetere cd im Lauf aendern daran nichts mehr.
   if [[ $SITES_FILE != /* ]]; then
     SITES_FILE="$SANDBOX_DIR/$SITES_FILE"
   fi
 
   if [ ! -f "$SITES_FILE" ]; then
-    abort "The sites file \"$SITES_FILE\" named in \"$1\" does not exist."
+    abort "Die in \"$1\" genannte sites-Datei \"$SITES_FILE\" gibt es nicht."
   fi
 
   if (( ${#DOMAINS_INCLUDE[@]} == 0 )); then
-    abort "DOMAINS_INCLUDE is empty in \"$1\". Use ( all ) to build every domain."
+    abort "DOMAINS_INCLUDE ist leer in \"$1\". Mit ( all ) wird jede Domain gebaut."
   fi
 }
 
-# Decides whether one domain of the sites file is built. Domains are addressed
-# by their template name, which is the only field that is unique per row: the
-# key and nokeys variant of a domain share the same site code.
-# DOMAINS_EXCLUDE wins over DOMAINS_INCLUDE.
+# Entscheidet, ob eine Domain der sites-Datei gebaut wird. Domains werden ueber
+# ihren Template-Namen angesprochen, das einzige Feld, das je Zeile eindeutig
+# ist: key- und nokeys-Variante einer Domain tragen denselben site_code.
+# DOMAINS_EXCLUDE gewinnt gegen DOMAINS_INCLUDE.
 domain_is_selected ()
 {
   local TEMPLATE_NAME="$1"
@@ -1181,8 +1184,9 @@ domain_is_selected ()
   return 1
 }
 
-# Reports entries of DOMAINS_INCLUDE and DOMAINS_EXCLUDE that match no row of
-# the sites file. Without this a typo would quietly build the wrong set.
+# Meldet Eintraege in DOMAINS_INCLUDE und DOMAINS_EXCLUDE, die zu keiner Zeile
+# der sites-Datei passen. Ohne das baute ein Tippfehler still die falsche
+# Auswahl.
 check_domain_selection ()
 {
   local -a UNKNOWN=()
@@ -1209,11 +1213,11 @@ check_domain_selection ()
   done
 
   if (( ${#UNKNOWN[@]} != 0 )); then
-    abort "These domains are named in the domain configuration but do not appear in \"$SITES_FILE\": ${UNKNOWN[*]}"
+    abort "Diese Domains nennt die Domain-Konfiguration, in \"$SITES_FILE\" kommen sie aber nicht vor: ${UNKNOWN[*]}"
   fi
 }
 
-# Determines the firmware version string, see SBRANCH_MODE in build.conf.
+# Bestimmt den Versionsstring der Firmware, siehe SBRANCH_MODE in build.conf.
 determine_sbranch ()
 {
   local SITES_FILE="$1"
@@ -1222,14 +1226,14 @@ determine_sbranch ()
 
     fixed)
       if [ -z "$SBRANCH_FIXED" ]; then
-        abort "SBRANCH_MODE is \"fixed\", but SBRANCH_FIXED is empty."
+        abort "SBRANCH_MODE ist \"fixed\", aber SBRANCH_FIXED ist leer."
       fi
       SBRANCH="$SBRANCH_FIXED"
       ;;
 
     date)
-      # The date followed by the first 3 characters of the release branch
-      # of the first site in the sites file, which yields e.g. "26030610sta".
+      # Das Datum, gefolgt von den ersten 3 Zeichen des Release-Branches der
+      # ersten Site in der sites-Datei, ergibt etwa "26030610sta".
       local RELBRANCH_PREFIX
       # "grep -m1" statt "| head -1": head schliesst die Pipe nach der ersten
       # Zeile, der schreibende grep bekommt dann SIGPIPE und endet mit 141.
@@ -1244,7 +1248,7 @@ determine_sbranch ()
       ;;
 
     *)
-      abort "Invalid SBRANCH_MODE \"$SBRANCH_MODE\". Valid values are: fixed, date, datetime."
+      abort "Ungueltiger SBRANCH_MODE \"$SBRANCH_MODE\". Gueltig sind: fixed, date, datetime."
       ;;
 
   esac
@@ -1253,9 +1257,9 @@ determine_sbranch ()
   # der hier frisch berechnete wuerde sonst eine Version anzeigen, die gar
   # nicht gebaut wird.
   if [ "$RESUME" = true ]; then
-    echo "Firmware version (SBRANCH): taken from the interrupted run (--resume), see below."
+    echo "Firmware-Version (SBRANCH): aus dem abgebrochenen Lauf uebernommen (--resume), siehe unten."
   else
-    echo "Firmware version (SBRANCH): $SBRANCH"
+    echo "Firmware-Version (SBRANCH): $SBRANCH"
   fi
 }
 
@@ -1298,7 +1302,7 @@ release_name_check ()
     fi
     echo "################################################################"
     if [ "$SBRANCH_FROM_LOCAL" = true ] && [ "${CONFIRM_SBRANCH_FIXED:-}" != "$SBRANCH" ]; then
-      abort "The release name \"$SBRANCH\" is fixed by build.local.conf. If that is intended, confirm it on the command line: CONFIRM_SBRANCH_FIXED=$SBRANCH <build.sh call>. Otherwise remove SBRANCH_MODE/SBRANCH_FIXED from build.local.conf."
+      abort "Der Release-Name \"$SBRANCH\" ist durch build.local.conf fest vorgegeben. Ist das gewollt, auf der Kommandozeile bestaetigen: CONFIRM_SBRANCH_FIXED=$SBRANCH <build.sh-Aufruf>. Sonst SBRANCH_MODE/SBRANCH_FIXED aus build.local.conf entfernen."
     fi
   fi
 
@@ -1308,15 +1312,15 @@ release_name_check ()
 
   F="$(find "$SANDBOX_DIR/images" -maxdepth 6 -path "$SANDBOX_DIR/images/running" -prune \
          -o -name "gluon-*-$SBRANCH-*" -print 2>/dev/null | head -n 1 || true)"
-  [ -n "$F" ] && FUNDE+=( "finished run: ${F#"$SANDBOX_DIR"/}" )
+  [ -n "$F" ] && FUNDE+=( "fertiger Lauf: ${F#"$SANDBOX_DIR"/}" )
 
   if [ -n "$RELEASE_CHECK_URL" ]; then
-    command -v curl >/dev/null 2>&1 || abort "RELEASE_CHECK_URL is set, but curl is missing."
+    command -v curl >/dev/null 2>&1 || abort "RELEASE_CHECK_URL ist gesetzt, aber curl fehlt."
     local ZWEIG LISTE VERZ M ZEILE SITE
     local -i GEPRUEFT=0
     for ZWEIG in $RELEASE_CHECK_BRANCHES; do
       LISTE="$(curl -fsS -m 20 --retry 3 "$RELEASE_CHECK_URL/$ZWEIG/")" \
-        || abort "Release check: cannot read \"$RELEASE_CHECK_URL/$ZWEIG/\". Without it the release name cannot be checked against the published firmware."
+        || abort "Release-Pruefung: \"$RELEASE_CHECK_URL/$ZWEIG/\" laesst sich nicht lesen. Ohne das laesst sich der Release-Name nicht gegen die veroeffentlichte Firmware pruefen."
       for VERZ in $(printf '%s\n' "$LISTE" | grep -o "href=\"[^\"]*/$ZWEIG/[^\"/?#]*\"" \
                       | sed -e 's/^href="//' -e 's/"$//' -e 's#.*/##' | sort -u || true); do
         M="$(curl -fsS -m 20 --retry 2 "$RELEASE_CHECK_URL/$ZWEIG/$VERZ/sysupgrade/$ZWEIG.manifest" 2>/dev/null)" || continue
@@ -1328,26 +1332,26 @@ release_name_check ()
           VORHANDEN["$ZWEIG $SITE"]=1
         done < <(printf '%s\n' "$M" | awk -v r="$SBRANCH" 'NF >= 4 && $2 == r { print $NF }' | sort -u)
         if printf '%s\n' "$M" | awk -v r="$SBRANCH" 'NF >= 4 && $2 == r { f = 1 } END { exit !f }'; then
-          FUNDE+=( "published: $RELEASE_CHECK_URL/$ZWEIG/$VERZ/sysupgrade/$ZWEIG.manifest" )
+          FUNDE+=( "veroeffentlicht: $RELEASE_CHECK_URL/$ZWEIG/$VERZ/sysupgrade/$ZWEIG.manifest" )
         fi
       done
     done
-    echo "Release check: $GEPRUEFT published manifests read from $RELEASE_CHECK_URL ($RELEASE_CHECK_BRANCHES)."
+    echo "Release-Pruefung: $GEPRUEFT veroeffentlichte Manifeste von $RELEASE_CHECK_URL gelesen ($RELEASE_CHECK_BRANCHES)."
   else
-    echo "Release check: RELEASE_CHECK_URL is empty, only checked against the finished runs under images/."
+    echo "Release-Pruefung: RELEASE_CHECK_URL ist leer, nur gegen die fertigen Laeufe unter images/ geprueft."
   fi
 
   if (( ${#FUNDE[@]} == 0 )); then
-    echo "Release check: \"$SBRANCH\" is not used yet."
+    echo "Release-Pruefung: \"$SBRANCH\" ist noch nicht vergeben."
     return 0
   fi
 
-  printf 'Release name "%s" already exists:\n' "$SBRANCH"
+  printf 'Release-Name "%s" gibt es schon:\n' "$SBRANCH"
   printf '  %s\n' "${FUNDE[@]:0:10}"
-  (( ${#FUNDE[@]} > 10 )) && echo "  ... and $(( ${#FUNDE[@]} - 10 )) more"
+  (( ${#FUNDE[@]} > 10 )) && echo "  ... und $(( ${#FUNDE[@]} - 10 )) weitere"
 
   if [ "${REBUILD_EXISTING_RELEASE:-}" != 1 ]; then
-    abort "The release name \"$SBRANCH\" is already in use (see above). A build must not reuse it. Rebuilding forgotten targets for an existing release: REBUILD_EXISTING_RELEASE=1 on the command line."
+    abort "Der Release-Name \"$SBRANCH\" ist schon vergeben (siehe oben). Ein Build darf ihn nicht wiederverwenden. Vergessene Targets fuer eine bestehende Release nachbauen: REBUILD_EXISTING_RELEASE=1 auf der Kommandozeile."
   fi
 
   # Nachbau: jede Variante dieses Baus muss es im Feldstand schon geben.
@@ -1370,9 +1374,9 @@ release_name_check ()
     fi
   done
   if (( ${#FEHLT[@]} != 0 )); then
-    printf 'Not in the published release "%s" (branch, site_code):\n' "$SBRANCH"
+    printf 'Nicht im veroeffentlichten Release "%s" (Branch, site_code):\n' "$SBRANCH"
     printf '  %s\n' "${FEHLT[@]:0:10}"
-    abort "REBUILD_EXISTING_RELEASE=1 only rebuilds targets for the same variant (site_code and branch) as the published release; this build differs (see above). A different variant needs its own release name."
+    abort "REBUILD_EXISTING_RELEASE=1 baut nur Targets fuer dieselbe Variante (site_code und Branch) wie das veroeffentlichte Release nach; dieser Build weicht ab (siehe oben). Eine andere Variante braucht einen eigenen Release-Namen."
   fi
 
   echo "################################################################"
@@ -1383,8 +1387,8 @@ release_name_check ()
   RELEASE_REBUILD_NOTE="Nachbau fuer bestehende Release $SBRANCH, Targets: ${*:-alle aus der targets-Datei}"
 }
 
-# Copies GLUON_TARGETS into ENABLED_TARGETS, dropping the entries that are
-# disabled with a leading "-".
+# Kopiert GLUON_TARGETS nach ENABLED_TARGETS, ohne die Eintraege, die mit
+# fuehrendem "-" abgeschaltet sind.
 get_enabled_targets ()
 {
   ENABLED_TARGETS=()
@@ -1399,7 +1403,7 @@ get_enabled_targets ()
   done
 
   if (( ${#ENABLED_TARGETS[@]} == 0 )); then
-    abort "No targets enabled. Check GLUON_TARGETS in the build configuration."
+    abort "Keine Targets aktiviert. GLUON_TARGETS in der Target-Konfiguration (targets.conf) pruefen."
   fi
 }
 generate_site_config ()
@@ -1438,7 +1442,7 @@ generate_site_config ()
   local KEY_FILE_SSH="${32}"
   local DOMAIN_LONGNAME="${33}"
 
-  echo "Generating site $SITE_CODE..."
+  echo "Erzeuge Site $SITE_CODE..."
 
   local DIR="assembled/$TEMPLATE_NAME/$SITE_CODE"
 
@@ -1479,7 +1483,7 @@ generate_site_config ()
   replace_string_in_files "$DIR" KEYFILESSH       "$(cat buildkeys/$KEY_FILE_SSH|sed ':a;N;$!ba;s/\n/\\n/g')"
   replace_string_in_files "$DIR" DOMAINLONGNAME   "$(echo $DOMAIN_LONGNAME|sed -e 's/_/\ /g')"
 
-  # Create the log file, or truncate it if it already exists.
+  # Das Log anlegen, oder leeren, falls es schon existiert.
   get_site_log_filename  "$TEMPLATE_NAME"  "$SITE_CODE"
   echo -n "" >"$LOG_FILENAME"
 }
@@ -1487,7 +1491,7 @@ generate_site_config ()
 
 generate_all_site_configs ()
 {
-  echo "Generating sites for sbranch $SBRANCH ..."
+  echo "Erzeuge die Sites fuer sbranch $SBRANCH ..."
 
   rm -rf assembled
 
@@ -1528,7 +1532,7 @@ generate_all_site_configs ()
                           "${ALL_SITE_DOMAIN_LONGNAMES[$index]}"
   done
 
-  echo "Finished generating sites."
+  echo "Sites erzeugt."
 }
 
 append_quoted_arg ()
@@ -1540,7 +1544,8 @@ append_quoted_arg ()
   printf -v "$APPEND_TO_VAR_NAME"  "%s $APPEND_ARG_NAME=%q"  "${!APPEND_TO_VAR_NAME}"  "$APPEND_PATH"
 }
 
-# Assembles the make arguments for one site into the caller's ARGS variable.
+# Setzt die make-Argumente fuer eine Site in der Variablen ARGS des Aufrufers
+# zusammen.
 build_make_args ()
 {
   local RELBRANCH="$1"
@@ -1561,18 +1566,18 @@ build_make_args ()
   # aelterer Versionen, darum entfernt.
   append_quoted_arg  ARGS  GLUON_PACKAGEDIR "$SANDBOX_DIR/images/running/packages"
   append_quoted_arg  ARGS  GLUON_SITE_VERSION "$GLUON_SITE_VERSION"
-  # For the Gluon build system, BROKEN=1 means "use the experimental/unstable branch".
+  # BROKEN=1 laesst Gluon auch die als broken markierten Geraete mitbauen.
   append_quoted_arg  ARGS  BROKEN "$BROKEN"
 
   if [ "$BUILD_LOG" = true ]; then
     append_quoted_arg  ARGS  BUILD_LOG "1"
   fi
 
-  # Autoupdater, see the Gluon 2023.2.x documentation (user/getting_started):
-  # GLUON_AUTOUPDATER_ENABLED is the build time default for newly installed
-  # nodes, GLUON_AUTOUPDATER_BRANCH overrides the branch from site.conf and
-  # also selects the branch that "make manifest" generates a manifest for.
-  # The old GLUON_BRANCH is deprecated and deliberately not set any more.
+  # Autoupdater, siehe die Gluon-Dokumentation zu 2023.2.x (user/getting_started):
+  # GLUON_AUTOUPDATER_ENABLED ist die Vorgabe zur Bauzeit fuer neu installierte
+  # Knoten, GLUON_AUTOUPDATER_BRANCH ueberschreibt den Branch aus site.conf und
+  # bestimmt zugleich den Branch, fuer den "make manifest" ein Manifest erzeugt.
+  # Das alte GLUON_BRANCH ist veraltet und wird bewusst nicht mehr gesetzt.
   if [ "$AUTOUPDATER_ENABLED" = true ]; then
     append_quoted_arg  ARGS GLUON_AUTOUPDATER_ENABLED "1"
   else
@@ -1616,7 +1621,7 @@ build_fingerprint ()
   local DIR
   for DIR in "$SANDBOX_DIR/templates" "$SANDBOX_DIR/patches"; do
     if [ ! -d "$DIR" ]; then
-      abort "The run fingerprint needs the directory \"$DIR\", which does not exist."
+      abort "Der Fingerabdruck des Laufs braucht das Verzeichnis \"$DIR\", das es nicht gibt."
     fi
   done
 
@@ -1651,7 +1656,7 @@ build_fingerprint ()
   local -i FILE_COUNT
   FILE_COUNT="$(grep -c '^[0-9a-f]\{64\}  ' <<< "$LISTING" || true)"
   if (( FILE_COUNT == 0 )); then
-    abort "The run fingerprint found no file at all under \"$SANDBOX_DIR/templates\" and \"$SANDBOX_DIR/patches\"."
+    abort "Der Fingerabdruck des Laufs hat unter \"$SANDBOX_DIR/templates\" und \"$SANDBOX_DIR/patches\" gar keine Datei gefunden."
   fi
 
   sha256sum <<< "$LISTING" | cut -d" " -f1
@@ -1692,7 +1697,7 @@ explain_fingerprint_change ()
 {
   local OLD="$1"
   if [ ! -f "$OLD" ]; then
-    echo "  (No details: the run was started by an older build.sh without .build-fingerprint.)"
+    echo "  (Keine Einzelheiten: der Lauf wurde von einem aelteren build.sh ohne .build-fingerprint gestartet.)"
     return 0
   fi
   fingerprint_details | awk -v old="$OLD" '
@@ -1705,15 +1710,15 @@ explain_fingerprint_change ()
                       return substr(l, index(l, "=") + 1) }
     BEGIN { while ((getline l < old) > 0) { k = key(l); o[k] = val(l); ord[++n] = k } }
     { k = key($0); v = val($0); seen[k] = 1
-      if (!(k in o))       out[++m] = "  added:   " show(k)
+      if (!(k in o))       out[++m] = "  neu:       " show(k)
       else if (o[k] != v) {
         if (k ~ /^(order|targets|domains)$/) out[++m] = "  " k ": " o[k] " -> " v
-        else out[++m] = "  changed: " show(k)
+        else out[++m] = "  geaendert: " show(k)
       } }
-    END { for (i = 1; i <= n; i++) if (!(ord[i] in seen)) out[++m] = "  removed: " show(ord[i])
+    END { for (i = 1; i <= n; i++) if (!(ord[i] in seen)) out[++m] = "  entfernt:  " show(ord[i])
           for (i = 1; i <= m && i <= 20; i++) print out[i]
-          if (m > 20) print "  ... and " (m - 20) " more"
-          if (m == 0) print "  (No difference in the detail list, although the fingerprint differs - should not happen.)" }'
+          if (m > 20) print "  ... und " (m - 20) " weitere"
+          if (m == 0) print "  (Kein Unterschied in der Detailliste, obwohl der Fingerabdruck abweicht - sollte nicht vorkommen.)" }'
 }
 
 state_init ()
@@ -1755,7 +1760,7 @@ state_resume ()
   STATE_FILE="$RUNNING_DIR/.build-state"
 
   if [ ! -f "$STATE_FILE" ]; then
-    abort "\"$RUNNING_DIR\" exists, but without a state file: it comes from a run of an older build.sh that had no resume support. Start afresh with --restart, or remove the directory by hand."
+    abort "\"$RUNNING_DIR\" existiert, aber ohne Zustandsdatei: es stammt aus einem Lauf eines aelteren build.sh ohne Resume-Unterstuetzung. Mit --restart neu anfangen oder das Verzeichnis von Hand entfernen."
   fi
 
   local OLD_FINGERPRINT NEW_FINGERPRINT
@@ -1763,22 +1768,22 @@ state_resume ()
   NEW_FINGERPRINT="$(build_fingerprint)"
 
   if [ "$OLD_FINGERPRINT" != "$NEW_FINGERPRINT" ]; then
-    echo "What changed since the interrupted run:"
+    echo "Was sich seit dem abgebrochenen Lauf geaendert hat:"
     explain_fingerprint_change "$RUNNING_DIR/.build-fingerprint"
-    abort "This run cannot be resumed: the inputs have changed since it was interrupted - the templates, the patches, one of the configuration files, or the target or domain list. Images built from two different sources do not belong under one manifest. Start afresh with --restart (it removes \"$RUNNING_DIR\" and reports what gets thrown away), or remove the directory by hand."
+    abort "Dieser Lauf laesst sich nicht fortsetzen: die Eingaben haben sich seit dem Abbruch geaendert - die Templates, die Patches, eine der Konfigurationsdateien oder die Target- oder Domainliste. Images aus zwei verschiedenen Quellstaenden gehoeren nicht unter ein Manifest. Mit --restart neu anfangen (entfernt \"$RUNNING_DIR\" und meldet, was weggeworfen wird) oder das Verzeichnis von Hand entfernen."
   fi
 
   SBRANCH="$(sed -n 's/^sbranch=//p' "$STATE_FILE")"
   DATE_SUFFIX="$(sed -n 's/^date_suffix=//p' "$STATE_FILE")"
   GLUON_SITE_VERSION="$(sed -n 's/^site_version=//p' "$STATE_FILE")"
 
-  [ -n "$SBRANCH" ] || abort "The state file has no sbranch."
-  [ -n "$DATE_SUFFIX" ] || abort "The state file has no date_suffix."
-  [ -n "$GLUON_SITE_VERSION" ] || abort "The state file has no site_version."
+  [ -n "$SBRANCH" ] || abort "Die Zustandsdatei hat kein sbranch."
+  [ -n "$DATE_SUFFIX" ] || abort "Die Zustandsdatei hat kein date_suffix."
+  [ -n "$GLUON_SITE_VERSION" ] || abort "Die Zustandsdatei hat kein site_version."
 
   # "make clean" wuerde genau das wegwerfen, worauf fortgesetzt werden soll.
   if [ "$MAKECLEAN" = true ]; then
-    echo "Turning MAKECLEAN off for the resumed run: it would delete the very tree that is being resumed on."
+    echo "MAKECLEAN fuer den fortgesetzten Lauf abgeschaltet: es wuerde genau den Baum loeschen, auf dem fortgesetzt wird."
     MAKECLEAN=false
   fi
 
@@ -1786,11 +1791,11 @@ state_resume ()
   DONE_BUILDS="$(  grep -c "^build	"    "$STATE_FILE" || true )"
   DONE_DOMAINS="$( grep -c "^finalize	" "$STATE_FILE" || true )"
 
-  echo "Resuming the run started at $(sed -n 's/^started=//p' "$STATE_FILE")."
+  echo "Setze den Lauf fort, gestartet $(sed -n 's/^started=//p' "$STATE_FILE")."
   echo "  Release:      $SBRANCH"
-  echo "  Site version: $GLUON_SITE_VERSION"
-  echo "  Output dir:   images-$DATE_SUFFIX"
-  echo "  Already done: $DONE_BUILDS of $(( ${#ALL_SITE_TEMPLATE_NAMES[@]} * ${#BUILD_TARGETS[@]} )) domain x target units, $DONE_DOMAINS of ${#ALL_SITE_TEMPLATE_NAMES[@]} domains finalized"
+  echo "  Site-Version: $GLUON_SITE_VERSION"
+  echo "  Ausgabe:      images-$DATE_SUFFIX"
+  echo "  Erledigt:     $DONE_BUILDS von $(( ${#ALL_SITE_TEMPLATE_NAMES[@]} * ${#BUILD_TARGETS[@]} )) Einheiten Domain x Target, $DONE_DOMAINS von ${#ALL_SITE_TEMPLATE_NAMES[@]} Domains abgeschlossen"
 
   echo "resumed=$(date --iso-8601=seconds)" >> "$STATE_FILE"
   sync
@@ -2031,7 +2036,7 @@ download_sources ()
   local ARGS="$1"
 
   if (( DOWNLOAD_ATTEMPTS <= 0 )); then
-    echo "Skipping the download step (DOWNLOAD_ATTEMPTS is $DOWNLOAD_ATTEMPTS)."
+    echo "Download-Schritt uebersprungen (DOWNLOAD_ATTEMPTS ist $DOWNLOAD_ATTEMPTS)."
     return 0
   fi
 
@@ -2043,23 +2048,25 @@ download_sources ()
     TARGET="${TARGETS[target_index]}"
     printf -v MAKE_CMD "make download GLUON_TARGET=%q  %s"  "$TARGET"  "$ARGS"
 
-    echo "Downloading the sources for target $TARGET ..."
+    echo "Lade die Quellen fuer Target $TARGET ..."
     echo "$MAKE_CMD"
     net_retry "make download ($TARGET)" "$MAKE_CMD" \
-      || abort "Could not download the sources for target $TARGET."
+      || abort "Die Quellen fuer Target $TARGET liessen sich nicht laden."
 
   done
 }
 
 
-# Brings the Gluon tree into the state that every domain is then built against:
-# optionally reset it, optionally clean it for all targets, apply the patches,
-# and run "make update".
+# Bringt den Gluon-Baum in den Stand, gegen den danach jede Domain gebaut wird:
+# wahlweise zuruecksetzen, wahlweise fuer alle Targets aufraeumen, die Patches
+# anwenden und "make update" ausfuehren.
 #
-# This runs exactly once per build.sh run, before the first domain. The tree is
-# neither domain- nor target-specific, so the following domains reuse it as is.
-# It is passed the first site only because "make" needs a valid GLUON_SITEDIR
-# and because prepare.sh is a copy inside each assembled site directory.
+# Das laeuft hoechstens einmal je build.sh-Lauf, vor der ersten Domain (im
+# Parallelbetrieb entfaellt es, wenn der golden tree aktuell ist). Der Baum ist
+# weder domain- noch targetspezifisch, die folgenden Domains nutzen ihn also
+# unveraendert weiter. Die erste Site bekommt er nur, weil "make" ein gueltiges
+# GLUON_SITEDIR braucht und weil prepare.sh als Kopie in jedem
+# zusammengesetzten Site-Verzeichnis liegt.
 prepare_gluon_tree ()
 {
   local RELBRANCH="$1"
@@ -2075,36 +2082,37 @@ prepare_gluon_tree ()
   local -i target_index
 
   if [ "$GITRESET" = true ]; then
-    echo "Resetting the Gluon tree to $(gluon_target_ref "$GLUONBRANCH") ..."
+    echo "Setze den Gluon-Baum auf $(gluon_target_ref "$GLUONBRANCH") zurueck ..."
     rm -rf .git/rebase-apply
-    # Note: this only restores tracked files. The Gluon tree is deliberately
-    # not cleaned as well: "make clean" runs before the post-update patches,
-    # so the target files that only a patch creates (targets/ipq807x-generic,
-    # targets/ipq40xx-chromium) have to survive from the previous run. Moving
-    # every Gluon-tree patch into the pre-update phase would fix that; until
-    # then, cleaning here would break "make clean" for those targets.
+    # Hinweis: das stellt nur versionierte Dateien wieder her. Den Gluon-Baum
+    # zusaetzlich aufzuraeumen unterbleibt bewusst: "make clean" laeuft vor den
+    # post-update-Patches, die Target-Dateien, die erst ein Patch anlegt
+    # (targets/ipq807x-generic, targets/ipq40xx-chromium), muessen also aus dem
+    # vorigen Lauf ueberleben. Alle Patches am Gluon-Baum in die
+    # pre-update-Phase zu verlegen, wuerde das beheben; bis dahin machte ein
+    # Aufraeumen hier "make clean" fuer diese Targets kaputt.
     git reset --hard "$(gluon_target_ref "$GLUONBRANCH")"
 
-    # Four git repositories are cascaded here: this build environment, the
-    # Gluon tree, the OpenWrt tree inside it and the package feeds beside it.
-    # A reset in one of them does not reach the others.
+    # Hier sind vier Git-Repositories ineinandergeschachtelt: diese
+    # Build-Umgebung, der Gluon-Baum, der OpenWrt-Baum darin und die
+    # Paket-Feeds daneben. Ein Reset in einem davon erreicht die anderen nicht.
     #
-    # The modules are *not* submodules: "make update" creates them with a plain
-    # "git init" (Gluon's scripts/update.sh), and Gluon's .gitignore hides them
-    # from the tree above. Neither Gluon nor OpenWrt 23.05 has a .gitmodules
-    # file, so the "git submodule foreach --recursive" that used to stand here
-    # iterated over nothing - in both trees. The module list has to come from
-    # Gluon itself instead.
+    # Die Module sind *keine* Submodule: "make update" legt sie mit einem
+    # schlichten "git init" an (Gluons scripts/update.sh), und Gluons .gitignore
+    # verbirgt sie vor dem Baum darueber. Weder Gluon noch OpenWrt 23.05 hat eine
+    # .gitmodules-Datei, das "git submodule foreach --recursive", das hier
+    # frueher stand, lief also ueber nichts - in beiden Baeumen. Die Modulliste
+    # muss stattdessen von Gluon selbst kommen.
     #
-    # The reset alone is not enough either: patches that add files (the Cudy
-    # 3000 device trees, the zbit kernel patch) leave them behind, which makes
-    # the tree half-patched - new files still there, changes to tracked files
-    # gone. The next run then fails with "the next patch would create the file
-    # ..., which already exists".
+    # Der Reset allein genuegt auch nicht: Patches, die Dateien hinzufuegen (die
+    # Device Trees der Cudy 3000, der zbit-Kernelpatch), lassen diese liegen, und
+    # der Baum ist dann halb gepatcht - neue Dateien noch da, Aenderungen an
+    # versionierten Dateien weg. Der naechste Lauf scheitert dann mit "the next
+    # patch would create the file ..., which already exists".
     #
-    # "git clean -fd" without -x on purpose: OpenWrt's .gitignore covers dl,
-    # bin, build_dir, staging_dir, tmp, logs, feeds and package/feeds, so the
-    # download cache and the build tree are preserved.
+    # "git clean -fd" bewusst ohne -x: OpenWrts .gitignore erfasst dl, bin,
+    # build_dir, staging_dir, tmp, logs, feeds und package/feeds, also bleiben
+    # der Download-Cache und der Baubaum erhalten.
     local MODULE
     local MODULE_LIST
     MODULE_LIST="$(GLUON_SITEDIR="$SANDBOX_DIR/assembled/$TEMPLATE_NAME/$SITE_CODE" \
@@ -2112,81 +2120,83 @@ prepare_gluon_tree ()
 
     for MODULE in $MODULE_LIST; do
       if [ ! -d "$MODULE/.git" ]; then
-        echo "Module $MODULE does not exist yet, \"make update\" will create it."
+        echo "Modul $MODULE gibt es noch nicht, \"make update\" legt es an."
         continue
       fi
-      echo "Resetting the module $MODULE ..."
+      echo "Setze das Modul $MODULE zurueck ..."
       git -C "$MODULE" reset --hard
       git -C "$MODULE" clean -fd
     done
   fi
 
-  # The pre-update patches deposit files under patches/openwrt and
-  # patches/packages in the Gluon tree; "make update" applies those to the
-  # modules right afterwards (Gluon's scripts/patch.sh). Deposited later, they
-  # would only take effect on the following run.
-  echo "Applying the pre-update patches from patches/ ..."
+  # Die pre-update-Patches legen Dateien unter patches/openwrt und
+  # patches/packages im Gluon-Baum ab; "make update" wendet sie gleich danach
+  # auf die Module an (Gluons scripts/patch.sh). Spaeter abgelegt, wirkten sie
+  # erst im folgenden Lauf.
+  echo "Wende die pre-update-Patches aus patches/ an ..."
   "$SANDBOX_DIR/assembled/$TEMPLATE_NAME/$SITE_CODE/prepare.sh" pre-update
 
-  # "make update" obtains and patches the external repositories (OpenWrt and
-  # the feeds). It has to come first: every other rule goes through "config",
-  # which needs openwrt/staging_dir/hostpkg/bin/lua and otherwise aborts with
+  # "make update" holt und patcht die externen Repositories (OpenWrt und die
+  # Feeds). Es muss zuerst kommen: jede andere Regel laeuft ueber "config", und
+  # das braucht openwrt/staging_dir/hostpkg/bin/lua und bricht sonst ab mit
   # "You don't seem to have obtained the external repositories needed by Gluon;
-  # please call `make update` first!". That includes "make clean".
-  # The rule is target- and site-independent, so once per run is enough.
+  # please call `make update` first!". Das gilt auch fuer "make clean".
+  # Die Regel haengt weder vom Target noch von der Site ab, einmal je Lauf
+  # genuegt also.
   echo "Gluon make update..."
   printf -v MAKE_CMD "make update %s"  "$ARGS"
   echo "$MAKE_CMD"
   net_retry "make update" "$MAKE_CMD" \
-    || abort "\"make update\" failed."
+    || abort "\"make update\" gescheitert."
 
-  # Gluon's "make clean" is per target, so it has to be run for each of them.
+  # Gluons "make clean" gilt je Target, es muss also fuer jedes einzeln laufen.
   #
-  # Targets that only a post-update patch registers (qualcommax-ipq50xx,
-  # -ipq60xx in -next) are unknown to Gluon at this point, and "make clean"
-  # would abort on them ("make config" lists the known targets and fails).
-  # Whether Gluon knows a target is decided by "make list-targets", not by
-  # the file targets/<target>: the reset above restores targets/targets.mk
-  # but leaves the untracked target file of the previous run in place, so
-  # the file exists while Gluon still does not know the target (15.11.2026).
-  # Their "make clean" is deferred until after the post-update patches, so
-  # nothing from the previous run is left behind for them either.
+  # Targets, die erst ein post-update-Patch registriert (qualcommax-ipq50xx,
+  # -ipq60xx in -next), kennt Gluon an dieser Stelle noch nicht, und "make
+  # clean" braeche bei ihnen ab ("make config" listet die bekannten Targets und
+  # scheitert). Ob Gluon ein Target kennt, entscheidet "make list-targets",
+  # nicht die Datei targets/<target>: der Reset oben stellt targets/targets.mk
+  # wieder her, laesst aber die unversionierte Target-Datei des vorigen Laufs
+  # liegen; die Datei existiert also, waehrend Gluon das Target noch nicht
+  # kennt (15.11.2026). Ihr "make clean" wird auf nach den post-update-Patches
+  # verschoben, damit auch fuer sie nichts vom vorigen Lauf liegen bleibt.
   local -a CLEAN_LATER=()
   if [ "$MAKECLEAN" = true ]; then
     local KNOWN_TARGETS
     KNOWN_TARGETS="$(eval "make list-targets $ARGS" 2>/dev/null || true)"
     if [ -z "$KNOWN_TARGETS" ]; then
-      echo "Warning: \"make list-targets\" returned nothing, cleaning every target now."
+      echo "Warnung: \"make list-targets\" lieferte nichts, raeume jetzt jedes Target auf."
     fi
     for (( target_index=0; target_index < ${#TARGETS[@]}; target_index += 1 )); do
       TARGET="${TARGETS[target_index]}"
       if [ -n "$KNOWN_TARGETS" ] && ! printf '%s\n' "$KNOWN_TARGETS" | grep -qxF -- "$TARGET"; then
-        echo "Deferring \"make clean\" for target $TARGET: Gluon does not know it yet (a post-update patch registers it)."
+        echo "Verschiebe \"make clean\" fuer Target $TARGET: Gluon kennt es noch nicht (ein post-update-Patch registriert es)."
         CLEAN_LATER+=( "$TARGET" )
         continue
       fi
-      echo "Cleaning the Gluon tree for target: $TARGET ..."
+      echo "Raeume den Gluon-Baum fuer Target $TARGET auf ..."
       printf -v MAKE_CMD  "make clean GLUON_TARGET=%q  %s"  "$TARGET"  "$ARGS"
       echo "$MAKE_CMD"
       eval "$MAKE_CMD"
     done
   fi
 
-  # The post-update patches have to run last: some of them patch openwrt/ (see
-  # add-cudy-3000.sh), and "make update" overwrites local changes in the
-  # external repositories.
-  echo "Applying the post-update patches from patches/ ..."
+  # Die post-update-Patches muessen zuletzt laufen: einige davon patchen
+  # openwrt/ (siehe add-cudy-3000.sh), und "make update" ueberschreibt lokale
+  # Aenderungen in den externen Repositories.
+  echo "Wende die post-update-Patches aus patches/ an ..."
   "$SANDBOX_DIR/assembled/$TEMPLATE_NAME/$SITE_CODE/prepare.sh" post-update
 
-  # The deferred "make clean" runs. A target still unknown here is reported
-  # by check_targets_known right below; skip it so that the message there,
-  # not a failing "make config", explains the abort.
+  # Die verschobenen "make clean". Ein Target, das hier noch unbekannt ist,
+  # meldet check_targets_known gleich darunter; es wird uebersprungen, damit
+  # die Meldung dort und nicht ein scheiterndes "make config" den Abbruch
+  # erklaert.
   if (( ${#CLEAN_LATER[@]} > 0 )); then
     local KNOWN_NOW
     KNOWN_NOW="$(eval "make list-targets $ARGS" 2>/dev/null || true)"
     for TARGET in "${CLEAN_LATER[@]}"; do
       printf '%s\n' "$KNOWN_NOW" | grep -qxF -- "$TARGET" || continue
-      echo "Cleaning the Gluon tree for target (deferred): $TARGET ..."
+      echo "Raeume den Gluon-Baum fuer Target $TARGET auf (verschoben) ..."
       printf -v MAKE_CMD  "make clean GLUON_TARGET=%q  %s"  "$TARGET"  "$ARGS"
       echo "$MAKE_CMD"
       eval "$MAKE_CMD"
@@ -2209,8 +2219,8 @@ prepare_gluon_tree ()
   fi
 }
 
-# Builds one target of one domain. This is the unit of work that the two loop
-# orders (see BUILD_ORDER) arrange differently.
+# Baut ein Target einer Domain. Das ist die Arbeitseinheit, die die beiden
+# Schleifenreihenfolgen (siehe BUILD_ORDER) verschieden anordnen.
 build_site_target ()
 {
   local RELBRANCH="$1"
@@ -2221,8 +2231,8 @@ build_site_target ()
   local ARGS
   build_make_args "$RELBRANCH" "$TEMPLATE_NAME" "$SITE_CODE"
 
-  # MAKE_J_VAL is 0 in the configuration when the job count should be derived
-  # from the number of CPU cores.
+  # MAKE_J_VAL ist in der Konfiguration 0, wenn sich die Job-Zahl aus der Zahl
+  # der CPU-Kerne ergeben soll.
   local JOB_COUNT="$MAKE_J_VAL"
 
   if (( JOB_COUNT == 0 )); then
@@ -2254,13 +2264,13 @@ build_site_target ()
   fi
 
   echo "GLUONDEVICEs $GLUONDEVICES"
-  echo "Building the firmware for site code: $SITE_CODE, target: $TARGET ..."
+  echo "Baue die Firmware fuer site_code $SITE_CODE, Target $TARGET ..."
   if [ -n "$KEEP" ]; then
-    echo "Keeping the package output of the first site (NF_KEEP_TARGET_PACKAGES=1)."
+    echo "Behalte die Paketausgabe der ersten Site (NF_KEEP_TARGET_PACKAGES=1)."
     MAKE_CMD="NF_KEEP_TARGET_PACKAGES=1 "
   fi
   printf -v MAKE_CMD "%smake GLUON_TARGET=%q"  "$MAKE_CMD"  "$TARGET"
-  # For the Gluon build system, V=s means generate a full build log (show build commands, compiler warnings etc.).
+  # V=s heisst fuer das Gluon-Buildsystem: volles Buildlog (Build-Befehle, Compiler-Warnungen usw. anzeigen).
   if [ "$VERBOSE_BUILD" = true ]; then
     MAKE_CMD+=" V=s"
   fi
@@ -2273,7 +2283,7 @@ build_site_target ()
     # "No rule to make target 'ubiquiti-edgerouter-x-sfp-ka'". Mit einem
     # einzelnen Geraet fiel es nicht auf.
     append_quoted_arg  MAKE_CMD  GLUON_DEVICES  "$GLUONDEVICES"
-    echo "for GLUONDEVICEs $GLUONDEVICES"
+    echo "fuer GLUONDEVICEs $GLUONDEVICES"
   fi
   echo "$MAKE_CMD"
   eval "$MAKE_CMD"
@@ -2537,8 +2547,8 @@ collect_opkg_feeds ()
   fi
 }
 
-# Runs once per domain, after all of its targets have been built: manifest,
-# signature and the copy of the site configuration next to the images.
+# Laeuft einmal je Domain, wenn alle ihre Targets gebaut sind: Manifest,
+# Signatur und die Kopie der Site-Konfiguration neben den Images.
 finalize_site ()
 {
   local RELBRANCH="$1"
@@ -2548,7 +2558,7 @@ finalize_site ()
   local ARGS
   build_make_args "$RELBRANCH" "$TEMPLATE_NAME" "$SITE_CODE"
 
-  # Parameters for setting buildbot signatures
+  # Parameter fuer die Buildbot-Signatur
   local SIGN_ARGS=""
   SIGN_ARGS+=" $(cat "$SANDBOX_DIR/buildkeys/$SIGNKEY_FILE")"
   SIGN_ARGS+=" $SANDBOX_DIR/images/running/$TEMPLATE_NAME/$SITE_CODE/sysupgrade/$RELBRANCH.manifest"
@@ -2556,7 +2566,7 @@ finalize_site ()
   local MAKE_CMD
   local SIGN_CMD
 
-  echo "Making manifest..."
+  echo "Erzeuge das Manifest..."
 
   printf -v MAKE_CMD "make manifest %s"  "$ARGS"
   echo "$MAKE_CMD"
@@ -2568,8 +2578,8 @@ finalize_site ()
 
   local SITE_IMAGE_DIR="$SANDBOX_DIR/images/running/$TEMPLATE_NAME/$SITE_CODE/site"
 
-  echo "Copying build result to \"$SITE_IMAGE_DIR\" ..."
-  # This directory may already exist from a previous run.
+  echo "Kopiere das Build-Ergebnis nach \"$SITE_IMAGE_DIR\" ..."
+  # Das Verzeichnis kann von einem frueheren Lauf schon existieren.
   mkdir --parents -- "$SITE_IMAGE_DIR"
 
   local -a RSYNC_EXCLUDE_ARGS=()
@@ -2585,8 +2595,8 @@ finalize_site ()
 
   rsync --archive "$SANDBOX_DIR/assembled/$TEMPLATE_NAME/$SITE_CODE/" "${RSYNC_EXCLUDE_ARGS[@]}" "$SITE_IMAGE_DIR"
 
-  # Keep the build script and all three configurations next to the images, so
-  # that it stays visible with which settings they were built.
+  # Das Buildskript und alle drei Konfigurationen neben die Images legen, damit
+  # sichtbar bleibt, mit welchen Einstellungen sie gebaut wurden.
   cp -- "$BUILD_SH" "$SITE_IMAGE_DIR/"
   cp -- "$BUILD_CONF_FILE" "$TARGETS_CONF_FILE" "$DOMAINS_CONF_FILE" "$SITE_IMAGE_DIR/"
 
@@ -2624,11 +2634,11 @@ compress_build_logs ()
     fi
   done
 
-  (( GEPACKT == 0 )) || echo "Compressed $GEPACKT left-over build log(s)."
+  (( GEPACKT == 0 )) || echo "$GEPACKT liegengebliebene(s) Build-Log(s) gepackt."
 }
 
-# Appends one record to the timing CSV. The file is meant for comparing build
-# runs against each other, for example the two BUILD_ORDER variants.
+# Haengt einen Datensatz an die Zeiten-CSV an. Die Datei ist dafuer gedacht,
+# Build-Laeufe miteinander zu vergleichen, etwa die beiden BUILD_ORDER-Varianten.
 log_build_time ()
 {
   local PHASE="$1"
@@ -2638,10 +2648,11 @@ log_build_time ()
   local ELAPSED_SECONDS="$5"
   local NOTE="${6:-}"
 
-  # The run id and the build order have to be recorded because the file is
-  # appended to across runs; without them the rows of two runs could not be
-  # told apart. The template name is needed because the key and nokeys variants
-  # of a domain share the same site code and differ only in the template.
+  # Lauf-ID und Build-Reihenfolge muessen mit hinein, weil die Datei ueber
+  # Laeufe hinweg fortgeschrieben wird; ohne sie liessen sich die Zeilen zweier
+  # Laeufe nicht auseinanderhalten. Der Template-Name ist noetig, weil key- und
+  # nokeys-Variante einer Domain denselben site_code tragen und sich nur im
+  # Template unterscheiden.
   printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n' \
          "$BUILD_RUN_ID" \
          "$(date --iso-8601=seconds)" \
@@ -2656,15 +2667,16 @@ log_build_time ()
          >>"$BUILD_TIMES_FILE"
 }
 
-# Writes the closing run_end record, including the exit status. Installed as an
-# EXIT trap by open_build_times_file, so that a run that is aborted or that
-# fails still leaves a terminal record behind: a run whose rows are not closed
-# by a run_end is incomplete and must not be read as a finished measurement.
+# Schreibt den abschliessenden run_end-Datensatz samt Exitstatus. Von
+# open_build_times_file als EXIT-Trap eingehaengt, damit auch ein abgebrochener
+# oder gescheiterter Lauf einen Schlussdatensatz hinterlaesst: ein Lauf, dessen
+# Zeilen kein run_end abschliesst, ist unvollstaendig und darf nicht als
+# fertige Messung gelesen werden.
 finish_build_times_file ()
 {
   local -i EXIT_STATUS="$?"
 
-  # Do not fire from a subshell, for example the left hand side of a pipe.
+  # Nicht in einer Subshell ausloesen, etwa auf der linken Seite einer Pipe.
   if [ "$BASHPID" != "$$" ]; then
     return
   fi
@@ -2716,9 +2728,10 @@ finish_build_times_file ()
   log_build_time run_end "-" "-" "-" "$(( UPTIME - RUN_UPTIME_BEGIN ))" "exit=$EXIT_STATUS"
 }
 
-# Prepares the timing CSV. The file is appended to across runs, so that several
-# runs can be compared without moving it out of the way first; the header is
-# only written when the file is still empty or does not exist.
+# Bereitet die Zeiten-CSV vor. Die Datei wird ueber Laeufe hinweg
+# fortgeschrieben, damit sich mehrere Laeufe vergleichen lassen, ohne sie erst
+# beiseite zu raeumen; die Kopfzeile wird nur geschrieben, wenn die Datei noch
+# leer ist oder nicht existiert.
 open_build_times_file ()
 {
   local -i DOMAIN_COUNT="$1"
@@ -2734,7 +2747,8 @@ open_build_times_file ()
   read_uptime_as_integer
   RUN_UPTIME_BEGIN="$UPTIME"
 
-  # The expected step count makes it possible to tell later how far a run got.
+  # Mit der erwarteten Schrittzahl laesst sich spaeter sagen, wie weit ein Lauf
+  # gekommen ist.
   log_build_time run_start "-" "-" "-" 0 \
                  "domains=$DOMAIN_COUNT targets=$TARGET_COUNT steps=$(( DOMAIN_COUNT * TARGET_COUNT )) sbranch=$SBRANCH"
 
@@ -2743,7 +2757,6 @@ open_build_times_file ()
   trap 'exit 143' TERM
 }
 
-# Builds one domain x one target and records how long it took.
 # Schliesst eine Domain ab: Manifest, Signatur, Site-Verzeichnis. Eine bereits
 # abgeschlossene Domain wird uebersprungen - das braucht sowohl der Resume als
 # auch der vorgezogene Abschluss unter BUILD_ORDER=domain, damit die Domain am
@@ -2753,7 +2766,7 @@ run_finalize_step ()
   local -i site_index="$1"
 
   if state_has finalize "${ALL_SITE_TEMPLATE_NAMES[$site_index]}" "${ALL_SITE_CODES[$site_index]}"; then
-    echo "Skipping site code ${ALL_SITE_CODES[$site_index]}: already finalized."
+    echo "Ueberspringe site_code ${ALL_SITE_CODES[$site_index]}: schon abgeschlossen."
     drop_target_log_parts "${ALL_SITE_TEMPLATE_NAMES[$site_index]}" "${ALL_SITE_CODES[$site_index]}"
     return
   fi
@@ -2781,6 +2794,7 @@ run_finalize_step ()
   drop_target_log_parts "${ALL_SITE_TEMPLATE_NAMES[$site_index]}" "${ALL_SITE_CODES[$site_index]}"
 }
 
+# Baut eine Domain x ein Target und haelt fest, wie lange das gedauert hat.
 run_build_step ()
 {
   local -i site_index="$1"
@@ -2791,7 +2805,7 @@ run_build_step ()
   local TARGET="${TARGETS[target_index]}"
 
   if state_has build "$TEMPLATE_NAME" "$SITE_CODE" "$TARGET"; then
-    echo "Skipping site code $SITE_CODE, target $TARGET: already built in the interrupted run."
+    echo "Ueberspringe site_code $SITE_CODE, Target $TARGET: im abgebrochenen Lauf schon gebaut."
     return
   fi
 
@@ -2814,13 +2828,13 @@ run_build_step ()
   read_uptime_as_integer
   local -i ELAPSED="$(( UPTIME - STEP_UPTIME_BEGIN - NET_RETRY_WAITED ))"
   if (( NET_RETRY_WAITED > 0 )); then
-    echo "Site code $SITE_CODE, target $TARGET: $(( NET_RETRY_WAITED / 60 )) min auf das Netz gewartet, nicht in der Bauzeit."
+    echo "site_code $SITE_CODE, Target $TARGET: $(( NET_RETRY_WAITED / 60 )) min auf das Netz gewartet, nicht in der Bauzeit."
   fi
 
 
   local ELAPSED_TIME_STR
   get_human_friendly_elapsed_time "$ELAPSED"
-  echo "Finished site code $SITE_CODE, target $TARGET. Elapsed time: $ELAPSED_TIME_STR."
+  echo "Fertig: site_code $SITE_CODE, Target $TARGET. Dauer: $ELAPSED_TIME_STR."
 
   log_build_time build "$TEMPLATE_NAME" "$SITE_CODE" "$TARGET" "$ELAPSED"
 
@@ -2835,8 +2849,8 @@ run_build_step ()
   printf '%s/%s\t%s\n' "$TEMPLATE_NAME" "$SITE_CODE" "$ELAPSED" >> "$SITE_SECONDS_FILE"
 }
 
-# Targets given on the command line win, otherwise the enabled entries of
-# GLUON_TARGETS from the build configuration are used.
+# Targets von der Kommandozeile gewinnen, sonst gelten die aktivierten
+# Eintraege von GLUON_TARGETS aus der Build-Konfiguration.
 #
 # Steht vor dem Bau, weil der Fingerabdruck des Laufs die Targetliste enthaelt:
 # eine Fortsetzung mit anderer Liste ist keine Fortsetzung.
@@ -2851,7 +2865,7 @@ resolve_targets ()
     local -a ENABLED_TARGETS
     get_enabled_targets
     BUILD_TARGETS=( "${ENABLED_TARGETS[@]}" )
-    echo "Building the ${#BUILD_TARGETS[@]} targets enabled in the build configuration."
+    echo "Baue die ${#BUILD_TARGETS[@]} in der Target-Konfiguration aktivierten Targets."
   else
     # Targets von der Kommandozeile muessen in targets.conf stehen, aktiv oder
     # mit "-" abgeschaltet. Ein Tippfehler faellt so sofort auf, statt dass der
@@ -2866,9 +2880,9 @@ resolve_targets ()
       if [ "$FOUND" = false ]; then UNBEKANNT+=( "$T" ); fi
     done
     if (( ${#UNBEKANNT[@]} > 0 )); then
-      abort "Unknown target(s) on the command line: ${UNBEKANNT[*]}. Targets given on the command line have to be listed in the target configuration (enabled or disabled with \"-\"): ${GLUON_TARGETS[*]#-}"
+      abort "Unbekannte(s) Target(s) auf der Kommandozeile: ${UNBEKANNT[*]}. Targets auf der Kommandozeile muessen in der Target-Konfiguration stehen (aktiv oder mit \"-\" abgeschaltet): ${GLUON_TARGETS[*]#-}"
     fi
-    echo "Building the ${#BUILD_TARGETS[@]} targets given on the command line."
+    echo "Baue die ${#BUILD_TARGETS[@]} auf der Kommandozeile angegebenen Targets."
   fi
 }
 
@@ -2880,7 +2894,7 @@ check_targets_known ()
   local LISTE T
   LISTE="$(eval "make list-targets $1" 2>/dev/null || true)"
   if [ -z "$LISTE" ]; then
-    echo "Warning: \"make list-targets\" returned nothing, the target names are not checked."
+    echo "Warnung: \"make list-targets\" lieferte nichts, die Target-Namen werden nicht geprueft."
     return 0
   fi
   local -a UNBEKANNT=()
@@ -2890,7 +2904,7 @@ check_targets_known ()
     fi
   done
   if (( ${#UNBEKANNT[@]} > 0 )); then
-    abort "Gluon does not know the target(s) ${UNBEKANNT[*]} (after all patches). Known: $(printf '%s ' $LISTE)"
+    abort "Gluon kennt das/die Target(s) ${UNBEKANNT[*]} nicht (nach allen Patches). Bekannt: $(printf '%s ' $LISTE)"
   fi
 }
 
@@ -3125,7 +3139,7 @@ state_attach ()
 run_prepare ()
 {
   local PREPARE_LOG_FILENAME="$SANDBOX_DIR/assembled/prepare.log"
-  echo "Preparing the Gluon tree. The log file is: $PREPARE_LOG_FILENAME"
+  echo "Bereite den Gluon-Baum vor. Das Log: $PREPARE_LOG_FILENAME"
   status_set prepare
 
   local UPTIME
@@ -3190,7 +3204,7 @@ worker_download ()
   local TARGET="$1"
 
   if (( DOWNLOAD_ATTEMPTS <= 0 )); then
-    echo "Skipping the download step (DOWNLOAD_ATTEMPTS is $DOWNLOAD_ATTEMPTS)."
+    echo "Download-Schritt uebersprungen (DOWNLOAD_ATTEMPTS ist $DOWNLOAD_ATTEMPTS)."
     return 0
   fi
 
@@ -3222,7 +3236,7 @@ worker_download ()
   # download" den config-Schritt, mit fertigem Scan in rund 30 s.
   local CONFIG_CMD CONFIG_STEP
   printf -v CONFIG_CMD "make config GLUON_TARGET=%q  %s"  "$TARGET"  "$ARGS"
-  printf -v CONFIG_STEP '{ echo "Configuring target %s before the download lock ..."; echo %q; %s; } 2>&1 | timestamp_lines | tee --append -- %q' \
+  printf -v CONFIG_STEP '{ echo "Konfiguriere Target %s vor dem Download-Lock ..."; echo %q; %s; } 2>&1 | timestamp_lines | tee --append -- %q' \
          "$TARGET" "$CONFIG_CMD" "$CONFIG_CMD" "$LOG_FILENAME"
   # Wie unten als einfache Anweisung: scheitert config, beendet errexit
   # den Worker.
@@ -3238,7 +3252,7 @@ worker_download ()
 
   local MAKE_CMD STEP_CMD
   printf -v MAKE_CMD "make download GLUON_TARGET=%q  %s"  "$TARGET"  "$ARGS"
-  printf -v STEP_CMD '{ echo "Downloading the sources for target %s (lock wait %ss) ..."; echo %q; %s; } 2>&1 | timestamp_lines | tee --append -- %q' \
+  printf -v STEP_CMD '{ echo "Lade die Quellen fuer Target %s (Wartezeit auf den Lock %ss) ..."; echo %q; %s; } 2>&1 | timestamp_lines | tee --append -- %q' \
          "$TARGET" "$(( T1 - T0 ))" "$MAKE_CMD" "$MAKE_CMD" "$LOG_FILENAME"
   # Als einfache Anweisung, nicht hinter "||" (siehe net_retry): scheitert
   # der Download, beendet errexit den Worker, und die Sperre faellt mit ihm.
@@ -3629,17 +3643,17 @@ build_all_images ()
 {
   local -a TARGETS=( "${BUILD_TARGETS[@]}" )
 
-  # Opened before the fetch, so that a run that already fails there is recorded.
-  # RUN_UPTIME_BEGIN is deliberately global: the EXIT trap still needs it after
-  # this function has returned.
+  # Vor dem Fetch geoeffnet, damit auch ein Lauf erfasst wird, der schon dort
+  # scheitert. RUN_UPTIME_BEGIN ist bewusst global: der EXIT-Trap braucht es
+  # noch, wenn diese Funktion schon zurueckgekehrt ist.
   open_build_times_file "${#ALL_SITE_RELBRANCHES[@]}" "${#TARGETS[@]}"
-  echo "The build timings are appended to: $BUILD_TIMES_FILE (run id $BUILD_RUN_ID)"
+  echo "Die Build-Zeiten werden angehaengt an: $BUILD_TIMES_FILE (Lauf-ID $BUILD_RUN_ID)"
 
   # Nach open_build_times_file, das BUILD_RUN_ID setzt, und vor allem Bauen.
   collector_start
 
   pushd "$GLUON_DIR" >/dev/null
-  echo "Git fetching..."
+  echo "Git-Fetch..."
   git fetch --all
   check_gluon_pin "${ALL_SITE_GLUON_BRANCHES[0]}"
 
@@ -3662,18 +3676,19 @@ build_all_images ()
     rm -f -- "$GOLDEN_FP_FILE"
   fi
 
-  # Prepare the Gluon tree once, before the first domain. All domains are then
-  # built against this state, without resetting or patching again.
+  # Den Gluon-Baum einmal vorbereiten, vor der ersten Domain. Alle Domains
+  # werden dann gegen diesen Stand gebaut, ohne erneutes Zuruecksetzen oder
+  # Patchen.
   run_prepare
   write_run_origin voll || true
 
-  # The unit of work is one domain x one target. BUILD_ORDER only decides in
-  # which order those units are visited, so that both orders can be compared
-  # against each other with the timings in BUILD_TIMES_FILE.
+  # Die Arbeitseinheit ist eine Domain x ein Target. BUILD_ORDER entscheidet
+  # nur, in welcher Reihenfolge diese Einheiten drankommen, damit sich beide
+  # Reihenfolgen mit den Zeiten in BUILD_TIMES_FILE vergleichen lassen.
   case "$BUILD_ORDER" in
 
     domain)
-      echo "Build order: all targets of a domain, then the next domain."
+      echo "Build-Reihenfolge: alle Targets einer Domain, dann die naechste Domain."
       for (( site_index=0; site_index < ${#ALL_SITE_RELBRANCHES[@]}; site_index += 1 )); do
         # Nach einem make clean kompiliert die erste Domain alles neu - fuer den
         # Collector ist das "golden", nicht "build", sonst vermengte sich die
@@ -3693,7 +3708,7 @@ build_all_images ()
       ;;
 
     target)
-      echo "Build order: all domains of a target, then the next target."
+      echo "Build-Reihenfolge: alle Domains eines Targets, dann das naechste Target."
       for (( target_index=0; target_index < ${#TARGETS[@]}; target_index += 1 )); do
         for (( site_index=0; site_index < ${#ALL_SITE_RELBRANCHES[@]}; site_index += 1 )); do
           # Hier kompiliert je Target die erste Domain, siehe oben.
@@ -3704,25 +3719,27 @@ build_all_images ()
       ;;
 
     *)
-      abort "Invalid BUILD_ORDER \"$BUILD_ORDER\". Valid values are: domain, target."
+      abort "Ungueltige BUILD_ORDER \"$BUILD_ORDER\". Gueltig sind: domain, target."
       ;;
 
   esac
 
   fi
 
-  # Manifest, signature and site copy need all targets of a domain to be built,
-  # which under BUILD_ORDER=target is only the case once everything is done.
+  # Manifest, Signatur und Site-Kopie brauchen alle Targets einer Domain
+  # gebaut, und das ist unter BUILD_ORDER=target erst der Fall, wenn alles
+  # fertig ist.
   for (( site_index=0; site_index < ${#ALL_SITE_RELBRANCHES[@]}; site_index += 1 )); do
     run_finalize_step "$site_index"
   done
 
   read_uptime_as_integer
-  # The total is not recorded here: the EXIT trap writes the closing run_end
-  # record, so that an aborted run gets one too.
+  # Die Gesamtzeit wird hier nicht festgehalten: den abschliessenden
+  # run_end-Datensatz schreibt der EXIT-Trap, damit auch ein abgebrochener Lauf
+  # einen bekommt.
   local ELAPSED_TIME_STR
   get_human_friendly_elapsed_time "$(( UPTIME - RUN_UPTIME_BEGIN ))"
-  echo "Total build time with BUILD_ORDER=$BUILD_ORDER: $ELAPSED_TIME_STR."
+  echo "Gesamte Build-Zeit mit BUILD_ORDER=$BUILD_ORDER: $ELAPSED_TIME_STR."
   local -i RUN_SECONDS=$(( UPTIME - RUN_UPTIME_BEGIN ))
 
   popd >/dev/null
@@ -3739,21 +3756,21 @@ build_all_images ()
   rm -f "$SANDBOX_DIR/images/running/.build-state" "$SITE_SECONDS_FILE"
   rm -rf -- "$STATUS_DIR"
 
-  # rename output to images with timestamp
+  # Ausgabe in images-<Zeitstempel> umbenennen
   mv "./images/running" "./images/images-$DATE_SUFFIX"
 
-  echo "Finished building images:"
-  echo "- Images  dir: images-$DATE_SUFFIX"
+  echo "Images fertig gebaut:"
+  echo "- Images: images-$DATE_SUFFIX"
   # Die Pakete sind mit dem Umbenennen oben schon mitgewandert, siehe
   # GLUON_PACKAGEDIR in build_make_args. (Die Meldung nannte hier frueher
   # "modules-<ts>/packages", obwohl das Verzeichnis images-<ts> heisst.)
   if [ -d "./images/images-$DATE_SUFFIX/packages" ]; then
-    echo "- Packages dir: images-$DATE_SUFFIX/packages"
+    echo "- Pakete: images-$DATE_SUFFIX/packages"
   fi
   # opkg-Feeds je Gluon-Zweig und Release, siehe collect_opkg_feeds.
   local OPKG_DIR
   for OPKG_DIR in ./images/images-"$DATE_SUFFIX"/opkg-*/gluon-*; do
-    [ -d "$OPKG_DIR" ] && echo "- opkg    dir: ${OPKG_DIR#./images/}"
+    [ -d "$OPKG_DIR" ] && echo "- opkg:   ${OPKG_DIR#./images/}"
   done
 
   write_buildinfo "./images/images-$DATE_SUFFIX"
@@ -3800,8 +3817,8 @@ declare -a ALL_SITE_KEY_FILE_SIGNS=()
 declare -a ALL_SITE_KEY_FILE_SSHS=()
 declare -a ALL_SITE_DOMAIN_LONGNAMES=()
 
-# Every template name the sites file contains, regardless of the selection.
-# Used to detect typos in the domain configuration.
+# Jeder Template-Name, den die sites-Datei enthaelt, unabhaengig von der
+# Auswahl. Dient dazu, Tippfehler in der Domain-Konfiguration zu erkennen.
 declare -a ALL_TEMPLATE_NAMES_IN_FILE=()
 
 parse_sites_file ()
@@ -3818,8 +3835,6 @@ parse_sites_file ()
   # festgelegt, und die kommt aus DOMAINS_INCLUDE und nicht aus dieser Datei.
   while read -r LINE; do
 
-    # We could allow comments in the file. Here we would remove them.
-
     if [ -z "$LINE" ] || [ "$(echo $LINE|cut -c1)" == "#" ] ; then
       continue
     fi
@@ -3827,14 +3842,15 @@ parse_sites_file ()
     IFS=$' \t'  read -r -a COMPONENTS <<< "$(echo $LINE|tr -s '\t')"
 
     if (( ${#COMPONENTS[@]} != 33 )); then
-      abort "Syntax error parsing this line: $LINE"
+      abort "Syntaxfehler beim Auswerten dieser Zeile: $LINE"
     fi
 
     ALL_TEMPLATE_NAMES_IN_FILE+=( "${COMPONENTS[2]}" )
 
-    # Domains that the domain configuration does not select are skipped here,
-    # so that the parallel ALL_SITE_* arrays never contain them in the first
-    # place. Skipping a domain no longer means commenting it out in this file.
+    # Domains, die die Domain-Konfiguration nicht auswaehlt, werden hier
+    # uebersprungen, damit die parallelen ALL_SITE_*-Arrays sie gar nicht erst
+    # enthalten. Eine Domain zu ueberspringen heisst nicht mehr, sie in dieser
+    # Datei auszukommentieren.
     if ! domain_is_selected "${COMPONENTS[2]}"; then
       continue
     fi
@@ -3845,13 +3861,13 @@ parse_sites_file ()
   done < "$FILENAME"
 
   if (( ${#ALL_TEMPLATE_NAMES_IN_FILE[@]} == 0 )); then
-    abort "Could not read any sites from the sites file."
+    abort "Aus der sites-Datei liess sich keine Site lesen."
   fi
 
   check_domain_selection
 
   if (( ${#SELECTED_LINES[@]} == 0 )); then
-    abort "The domain configuration selects none of the ${#ALL_TEMPLATE_NAMES_IN_FILE[@]} domains in \"$FILENAME\"."
+    abort "Die Domain-Konfiguration waehlt keine der ${#ALL_TEMPLATE_NAMES_IN_FILE[@]} Domains in \"$FILENAME\" aus."
   fi
 
   # Die Bauabfolge steht in DOMAINS_INCLUDE. Vorher war es die Zeilenfolge der
@@ -3931,8 +3947,8 @@ parse_sites_file ()
 
   done
 
-  echo "Building ${#ALL_SITE_RELBRANCHES[@]} of ${#ALL_TEMPLATE_NAMES_IN_FILE[@]} domains from \"$FILENAME\"."
-  echo "Build order: ${ALL_SITE_TEMPLATE_NAMES[*]}"
+  echo "Baue ${#ALL_SITE_RELBRANCHES[@]} von ${#ALL_TEMPLATE_NAMES_IN_FILE[@]} Domains aus \"$FILENAME\"."
+  echo "Build-Reihenfolge: ${ALL_SITE_TEMPLATE_NAMES[*]}"
 }
 
 
@@ -3945,7 +3961,7 @@ report_discarded_run ()
   local ZUSTAND="$RUNNING_DIR/.build-state"
 
   if [ ! -f "$ZUSTAND" ]; then
-    echo "There is a left-over \"$RUNNING_DIR\" without a state file (from an older build.sh)."
+    echo "Es liegt ein \"$RUNNING_DIR\" ohne Zustandsdatei herum (von einem aelteren build.sh)."
     return
   fi
 
@@ -3953,10 +3969,10 @@ report_discarded_run ()
   FERTIGE_BAUTEN="$(  grep -c "^build	"    "$ZUSTAND" || true )"
   FERTIGE_DOMAINS="$( grep -c "^finalize	" "$ZUSTAND" || true )"
 
-  echo "A previous run is still lying in \"$RUNNING_DIR\":"
-  echo "  Started:      $(sed -n 's/^started=//p' "$ZUSTAND")"
+  echo "In \"$RUNNING_DIR\" liegt noch ein frueherer Lauf:"
+  echo "  Gestartet:    $(sed -n 's/^started=//p' "$ZUSTAND")"
   echo "  Release:      $(sed -n 's/^sbranch=//p' "$ZUSTAND")"
-  echo "  Already done: $FERTIGE_BAUTEN domain x target units, $FERTIGE_DOMAINS domains finalized"
+  echo "  Erledigt:     $FERTIGE_BAUTEN Einheiten Domain x Target, $FERTIGE_DOMAINS Domains abgeschlossen"
 }
 
 
@@ -3970,7 +3986,7 @@ prepare_run_state ()
   local RUNNING_DIR="$SANDBOX_DIR/images/running"
 
   if [ "$RESUME" = true ] && [ "$RESTART" = true ]; then
-    abort "--resume and --restart contradict each other: one continues the interrupted run, the other throws it away."
+    abort "--resume und --restart widersprechen sich: das eine setzt den abgebrochenen Lauf fort, das andere wirft ihn weg."
   fi
 
   # --resume-if-unchanged (fuer scripts/bau): fortsetzen, wenn die Eingaben
@@ -3981,10 +3997,10 @@ prepare_run_state ()
     if [ -d "$RUNNING_DIR" ]; then
       if [ -f "$RUNNING_DIR/.build-state" ] \
          && [ "$(sed -n 's/^fingerprint=//p' "$RUNNING_DIR/.build-state")" = "$(build_fingerprint)" ]; then
-        echo "Left-over run with unchanged inputs: resuming it (--resume-if-unchanged)."
+        echo "Liegengebliebener Lauf mit unveraenderten Eingaben: wird fortgesetzt (--resume-if-unchanged)."
         RESUME=true
       else
-        echo "Left-over run, but the inputs have changed (or it has no state file): starting afresh (--resume-if-unchanged)."
+        echo "Liegengebliebener Lauf, aber die Eingaben haben sich geaendert (oder er hat keine Zustandsdatei): fange neu an (--resume-if-unchanged)."
         [ -f "$RUNNING_DIR/.build-state" ] && explain_fingerprint_change "$RUNNING_DIR/.build-fingerprint"
         RESTART=true
       fi
@@ -3993,7 +4009,7 @@ prepare_run_state ()
 
   if [ "$RESUME" = true ]; then
     if [ ! -d "$RUNNING_DIR" ]; then
-      abort "--resume was given, but \"$RUNNING_DIR\" does not exist. There is no interrupted run to resume; without --resume build.sh starts afresh."
+      abort "--resume angegeben, aber \"$RUNNING_DIR\" gibt es nicht. Es gibt keinen abgebrochenen Lauf zum Fortsetzen; ohne --resume faengt build.sh neu an."
     fi
     state_resume
     return
@@ -4005,10 +4021,10 @@ prepare_run_state ()
       # zwanzig Domains fertig hatte, ist mehrere Stunden Arbeit - wer sich in
       # der Option vergreift, soll das im Log wiederfinden.
       report_discarded_run "$RUNNING_DIR"
-      echo "Removing \"$RUNNING_DIR\" and starting afresh (--restart)."
+      echo "Entferne \"$RUNNING_DIR\" und fange neu an (--restart)."
       rm -rf -- "$RUNNING_DIR"
     else
-      echo "--restart was given, but there is no left-over run; starting afresh anyway."
+      echo "--restart angegeben, aber es liegt kein Lauf herum; fange trotzdem neu an."
     fi
     state_init
     return
@@ -4016,7 +4032,7 @@ prepare_run_state ()
 
   if [ -d "$RUNNING_DIR" ]; then
     report_discarded_run "$RUNNING_DIR"
-    abort "\"$RUNNING_DIR\" is still there, so an earlier run did not complete. Continue it with --resume, throw it away with --restart, or remove the directory by hand. (Building into it is not an option: everything in it would be renamed together at the end, putting images of two runs with different release strings under one manifest.)"
+    abort "\"$RUNNING_DIR\" ist noch da, ein frueherer Lauf ist also nicht durchgelaufen. Mit --resume fortsetzen, mit --restart wegwerfen oder das Verzeichnis von Hand entfernen. (Hineinzubauen kommt nicht in Frage: am Ende wuerde alles darin zusammen umbenannt, und Images zweier Laeufe mit verschiedenen Release-Strings laegen unter einem Manifest.)"
   fi
 
   state_init
@@ -4084,7 +4100,7 @@ detach_build ()
 }
 
 
-# ----------- Entry point -----------
+# ----------- Einstieg -----------
 
 # Optionen von den Stellungsargumenten trennen, damit --resume vor wie hinter
 # den drei Konfigurationsdateien stehen darf.
@@ -4118,43 +4134,45 @@ done
 set -- ${POSITIONAL_ARGS[@]+"${POSITIONAL_ARGS[@]}"}
 
 if (( $# < 3 )); then
-  echo "Usage: build.sh <build.conf> <targets.conf> <domains.conf> [target1] [target2] [...]"
+  echo "Aufruf: build.sh <build.conf> <targets.conf> <domains.conf> [target1] [target2] [...]"
   echo
-  echo "  build.conf    how to build: version, cleaning, parallelism, build order,"
-  echo "                Gluon options. Settings in build.local.conf, if present,"
-  echo "                override it."
-  echo "  targets.conf  which hardware to build: GLUON_TARGETS."
-  echo "  domains.conf  which domains to build: SITES_FILE plus DOMAINS_INCLUDE"
-  echo "                and DOMAINS_EXCLUDE."
+  echo "  build.conf    wie gebaut wird: Version, Aufraeumen, Parallelbetrieb,"
+  echo "                Build-Reihenfolge, Gluon-Optionen. Einstellungen in"
+  echo "                build.local.conf, falls vorhanden, ueberschreiben sie."
+  echo "  targets.conf  welche Hardware gebaut wird: GLUON_TARGETS."
+  echo "  domains.conf  welche Domains gebaut werden: SITES_FILE sowie"
+  echo "                DOMAINS_INCLUDE und DOMAINS_EXCLUDE."
   echo
-  echo "Targets given after the three files override GLUON_TARGETS and are meant"
-  echo "for individual test builds."
+  echo "Targets hinter den drei Dateien ueberschreiben GLUON_TARGETS und sind fuer"
+  echo "einzelne Testbuilds gedacht."
   echo
-  echo "  --resume      Resumes an interrupted run: builds only what is still"
-  echo "                missing and keeps that run's release string and output"
-  echo "                directory. An interrupted run is recognised by a"
-  echo "                left-over images/running directory."
-  echo "  --restart     Throws a left-over run away and starts from scratch:"
-  echo "                images/running is removed, and release string and output"
-  echo "                directory are formed anew. What the old run had already"
-  echo "                built is reported before it is deleted."
+  echo "  --resume      Setzt einen abgebrochenen Lauf fort: baut nur, was noch"
+  echo "                fehlt, und behaelt Release-String und Ausgabeverzeichnis"
+  echo "                dieses Laufs. Einen abgebrochenen Lauf erkennt build.sh"
+  echo "                an einem liegengebliebenen Verzeichnis images/running."
+  echo "  --restart     Wirft einen liegengebliebenen Lauf weg und faengt von vorn"
+  echo "                an: images/running wird entfernt, Release-String und"
+  echo "                Ausgabeverzeichnis werden neu gebildet. Was der alte Lauf"
+  echo "                schon gebaut hatte, wird vor dem Loeschen gemeldet."
   echo "  --resume-if-unchanged"
-  echo "                Resumes a left-over run if its inputs are unchanged,"
-  echo "                otherwise throws it away and starts afresh. Without a"
-  echo "                left-over run it simply starts. Used by scripts/bau."
-  echo "  --force       Builds serially when WORKERS > 1 was asked for (also via"
-  echo "                WORKERS=auto) but parallel building is impossible here"
-  echo "                (prerequisites missing, too little disk space). Without"
-  echo "                it, such a run aborts at the start. WORKERS=1 needs no"
-  echo "                --force."
+  echo "                Setzt einen liegengebliebenen Lauf fort, wenn seine"
+  echo "                Eingaben unveraendert sind, wirft ihn sonst weg und faengt"
+  echo "                neu an. Ohne liegengebliebenen Lauf startet build.sh"
+  echo "                einfach. Benutzt von scripts/bau."
+  echo "  --force       Baut seriell, wenn WORKERS > 1 gewollt war (auch ueber"
+  echo "                WORKERS=auto), der Parallelbetrieb hier aber nicht geht"
+  echo "                (Voraussetzungen fehlen, zu wenig Plattenplatz). Ohne"
+  echo "                --force bricht ein solcher Lauf gleich zu Beginn ab."
+  echo "                WORKERS=1 braucht kein --force."
   echo
-  echo "  --detach      Runs the build detached from this terminal session, in"
-  echo "                a tmux session named after the directory (else screen,"
-  echo "                else setsid with detached.log), and attaches to it right"
-  echo "                away. Detach with Ctrl-b d; the session stays open after"
-  echo "                the build ends. Inside tmux or screen it builds directly."
+  echo "  --detach      Startet den Bau abgekoppelt von dieser Terminalsitzung,"
+  echo "                in einer tmux-Sitzung, benannt nach dem Verzeichnis"
+  echo "                (sonst screen, sonst setsid mit detached.log), und"
+  echo "                verbindet sich gleich damit. Loesen mit Strg-b d; die"
+  echo "                Sitzung bleibt nach dem Ende des Baus offen. Innerhalb"
+  echo "                von tmux oder screen baut build.sh direkt."
   echo
-  echo "Example: ./build.sh --detach build.conf targets.conf domains.conf"
+  echo "Beispiel: ../ParallelBuildsystem/build.sh --detach build.conf targets.conf domains.conf"
   exit 0
 fi
 
@@ -4220,12 +4238,13 @@ BUILD_START_EPOCH="$(date +%s)"
 printf -v BUILD_COMMAND_LINE "%q " "$0" ${ARGS_OHNE_DETACH[@]+"${ARGS_OHNE_DETACH[@]}"}
 BUILD_COMMAND_LINE="${BUILD_COMMAND_LINE% }"
 
-# build.sh runs in the configuration directory of a community and finds
-# everything there by relative paths ("templates/...", "assembled/...",
-# "buildkeys/..."). Saying plainly that the current directory is not one beats
-# failing later with a puzzling "cp: cannot stat 'templates/...'".
+# build.sh laeuft im Konfigurationsverzeichnis einer Community und findet dort
+# alles ueber relative Pfade ("templates/...", "assembled/...",
+# "buildkeys/..."). Gleich klar zu sagen, dass das aktuelle Verzeichnis keines
+# ist, ist besser, als spaeter mit einem raetselhaften "cp: cannot stat
+# 'templates/...'" zu scheitern.
 if [ ! -d "$SANDBOX_DIR/templates" ] || [ ! -d "$SANDBOX_DIR/patches" ]; then
-  abort "build.sh has to be started from a configuration directory (one with templates/ and patches/, e.g. a clone of Neanderfunk/FirmwareConfigs or a copy of examples/), the current one is $PWD. Call it as <path-to-ParallelBuildsystem>/build.sh from there."
+  abort "build.sh muss aus einem Konfigurationsverzeichnis gestartet werden (einem mit templates/ und patches/, etwa einem Clone von Neanderfunk/FirmwareConfigs oder einer Kopie von examples/), das aktuelle ist $PWD. Von dort als <Pfad-zum-ParallelBuildsystem>/build.sh aufrufen."
 fi
 
 if [ "$DETACH" = true ] && [ -z "$WORKER_TARGET" ]; then
@@ -4243,9 +4262,10 @@ fi
 # stundenlang auf eine Eingabe warten zu lassen. Die Worker erben das.
 exec </dev/null
 
-# The three paths are made absolute right away: the build runs with the Gluon
-# directory as its working directory, so a relative path would stop resolving
-# once finalize_site copies the configuration next to the images.
+# Die drei Pfade werden sofort absolut gemacht: der Bau laeuft mit dem
+# Gluon-Verzeichnis als Arbeitsverzeichnis, ein relativer Pfad liesse sich also
+# nicht mehr aufloesen, sobald finalize_site die Konfiguration neben die Images
+# kopiert.
 BUILD_CONF_FILE="$(to_absolute_path "$1")"
 TARGETS_CONF_FILE="$(to_absolute_path "$2")"
 DOMAINS_CONF_FILE="$(to_absolute_path "$3")"
