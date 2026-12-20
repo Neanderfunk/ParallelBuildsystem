@@ -3,6 +3,7 @@
 # Prueft, ob die Lua-Dateien der Site-Templates syntaktisch in Ordnung sind:
 #
 #   site.conf                 wird eingelesen und als JSON ausgegeben
+#   domains/*.conf            Multidomain: wird als Lua-Tabelle uebersetzt
 #   image-customization.lua   wird uebersetzt (nicht ausgefuehrt, die
 #                             DSL-Funktionen gibt es nur im Gluon-Kontext)
 #
@@ -35,7 +36,7 @@ if [ ! -d templates ]; then
   exit 1
 fi
 
-# Farben nur, wenn die Ausgabe auf einem Terminal landet - im CI-Log stoeren
+# Farben nur, wenn die Ausgabe auf einem Terminal landet - in einem Log stoeren
 # die Escape-Sequenzen.
 if [ -t 1 ]; then
   GREEN=$'\e[32m'; RED=$'\e[31m\e[1m'; RESET=$'\e[0m'
@@ -46,8 +47,8 @@ fi
 log_ok  () { echo "${GREEN}${*}${RESET}"; }
 log_err () { echo "${RED}${*}${RESET}" >&2; }
 
-# Nicht /usr/bin/lua fest verdrahten: der Interpreter heisst je nach
-# Distribution anders, und die CI installiert lua5.4.
+# Nicht /usr/bin/lua hardcoden: der Interpreter heisst je nach Distribution
+# anders (lua, lua5.4 ... lua5.1).
 LUA=""
 for candidate in lua lua5.4 lua5.3 lua5.2 lua5.1; do
   if command -v "$candidate" >/dev/null 2>&1; then
@@ -67,9 +68,9 @@ fi
 # bescheren. sed beendet sich nach der ersten Zeile selbst.
 echo "Lua: $($LUA -v 2>&1 | sed -n '1p;1q')"
 
-# Nur echte Verzeichnisse pruefen. 86 der 87 Templates sind Symlinks auf ein
-# und dasselbe Verzeichnis (01_vel -> 05_mon -> common); ueber "templates/*"
-# haette derselbe Inhalt 88-mal geprueft.
+# Nur echte Verzeichnisse pruefen. Templates koennen Symlinks auf ein und
+# dasselbe Verzeichnis sein (Single-Domain-Linien: 01_vel -> 05_mon); ueber
+# "templates/*" wuerde derselbe Inhalt sonst mehrfach geprueft.
 declare -i checked=0
 declare -i failed=0
 
@@ -99,6 +100,23 @@ while read -r template; do
       log_err "    image-customization.lua: FEHLER"
       printf '%s\n' "$output" | sed 's/^/      /' >&2
     fi
+  fi
+
+  # Multidomain: jede domains/<code>.conf ist eine Lua-Tabelle wie site.conf.
+  # Gluon liest sie mit vorangestelltem "return"; genauso hier, nur uebersetzt.
+  for domain in "$template"/domains/*.conf; do
+    [ -f "$domain" ] || continue
+    checked+=1
+    if output="$("$LUA" -e "local f=assert(io.open('$domain')); local s=f:read('*a'); f:close(); assert((loadstring or load)('return ' .. s, '$domain'))" 2>&1)"; then
+      :
+    else
+      failed+=1
+      log_err "    domains/$(basename "$domain"): FEHLER"
+      printf '%s\n' "$output" | sed 's/^/      /' >&2
+    fi
+  done
+  if compgen -G "$template/domains/*.conf" >/dev/null; then
+    log_ok "    domains/*.conf: $(ls "$template"/domains/*.conf | wc -l) Dateien geprueft"
   fi
 
   # Auch Teile, die image-customization.lua per include() nachlaedt (Gluon ab

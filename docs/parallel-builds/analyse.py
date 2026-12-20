@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Evaluate build.sh parallel runs from their buildinfo/ files.
 
-Usage: auswerten.py RUNDIR [RUNDIR ...]
+Usage: analyse.py RUNDIR [RUNDIR ...]
 RUNDIR holds <id>.build-times.csv and <id>.metrics.csv[.gz] of one run.
 """
 import csv, glob, gzip, os, statistics as st, sys

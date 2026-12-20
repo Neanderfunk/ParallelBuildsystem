@@ -151,7 +151,7 @@ BUILD_TIMES_FILE="$SANDBOX_DIR/build-times.csv"
 #                     bleiben, und wird nach dem Target verworfen.
 #
 #                     Warum das lohnt: ein Imagebau laeuft gemessen zu drei
-#                     Vierteln mit weniger als vier Kernen, auf wir-horst in
+#                     Vierteln mit weniger als vier Kernen, auf unserem Bauhost in
 #                     einer Folgedomain mit 8 % Auslastung bei einem Median von
 #                     1,3 Kernen. make -j wirkt nur innerhalb eines Targets.
 #                     Begrenzend ist bei mehreren Workern eher die Platte als
