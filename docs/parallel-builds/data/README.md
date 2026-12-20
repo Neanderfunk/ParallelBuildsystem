@@ -1,7 +1,7 @@
 # Run data
 
 The `buildinfo/` files that `build.sh` publishes with each run, copied
-unchanged. One directory per run on wir-horst (see the report, section 5).
+unchanged. One directory per run on the build host (see the report, section 5).
 File names start with the run id `<start epoch>-<pid>`. Some names and
 columns are German, because `build.sh` is.
 

@@ -95,7 +95,7 @@ signs the manifests and publishes the result. It can resume an interrupted
 run, and since September 2026 it can build several targets at the same time
 (`WORKERS`).
 
-**Build host "wir-horst":** Intel Xeon E5-2698 v4. It is a KVM guest on a
+**The community's build host:** Intel Xeon E5-2698 v4. It is a KVM guest on a
 dual-socket Proxmox host, with 2 × 18 vCPU (NUMA exposed) and 118 GB RAM.
 The disk is virtio-scsi-single with an iothread, on a ZFS mirror of two
 Samsung PM983 NVMe drives, with ext4 in the guest. Some local comparisons
@@ -142,7 +142,7 @@ Consequences:
 
 ## 3. A serial build leaves the machine idle
 
-Sampled once per second on wir-horst (36 vCPU), serial build:
+Sampled once per second on the build host (36 vCPU), serial build:
 
 | Phase | Busy cores, mean | Median | p95 | Utilisation | Disk |
 |---|---|---|---|---|---|
@@ -288,7 +288,7 @@ by wall time. The two methods agree within 0.1–0.2 Erl (run 2: 4.9 against
 
 ## 5. Results
 
-All runs on wir-horst, Gluon v2023.2.6. Runs 1–6 used `WORKERS=6`, run 7
+All runs on the build host, Gluon v2023.2.6. Runs 1–6 used `WORKERS=6`, run 7
 used 9 workers (`WORKERS=auto`, one per target), run 8 used 7 (10
 configured, but only 7 targets) and run 9 used 6. "Golden" is the first
 domain for all targets. "Parallel" is the remaining domains, spread over the
@@ -522,7 +522,7 @@ harder, because all targets build into the same tree.
 ## 7. Measurement pitfalls
 
 - **A load threshold does not detect the build phase.** Our first
-  "image-build" measurement on wir-horst had actually sampled `make update`:
+  "image-build" measurement on the build host had actually sampled `make update`:
   prepare also produces I/O peaks. The giveaway was that busy cores never
   exceeded 2.2, while image builds always have full-load bursts. The sampler
   now waits for the process `make GLUON_TARGET=…`, and later versions read
