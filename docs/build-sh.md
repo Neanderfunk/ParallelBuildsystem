@@ -246,6 +246,12 @@ Später Geladenes gewinnt.
   gepinnten Commit nach `patch-repos/<name>` (braucht Netz, drei Versuche),
   dann Patches, die `make update` anwenden soll: erst `apply.sh pre-update`
   der Patch-Repos, dann `patches/`
+  - Liegt im Arbeitsverzeichnis eine `patchrepos.local` (gitignored, wie
+    `build.local.conf`), liest prepare.sh sie zusätzlich. Sie hat die Form
+    der Pin-Datei und ergänzt `PATCHREPOS` (`PATCHREPOS="$PATCHREPOS <name>"`
+    plus `PATCHREPO_<NAME>_REPO/_BRANCH/_COMMIT`). Gedacht für Patch-Repos,
+    die nicht öffentlich sind. Herkunft und Fingerabdruck des golden tree
+    berücksichtigen sie.
 - `make update` – OpenWrt und Feeds holen und patchen
 - `MAKECLEAN`: `make clean GLUON_TARGET=…` für jedes Target
   (löscht `build_dir/target-*`, `staging_dir/target-*`, `bin/`; Toolchain bleibt)
@@ -510,7 +516,7 @@ build-times.csv                     Zeiten aller Läufe
   - `patches/` und alle Dateien unter `templates/` (sha256, ohne
     Editor-Reste, ohne Symlinks); die Pin-Datei `templates/common/patchrepos`
     gehört dazu, ein neuer Pin eines Patch-Repos baut den golden tree also
-    neu. Bis 20.12.2026 zählte nur `templates/common/`, eine Änderung an
+    neu. Ebenso eine `patchrepos.local`, falls vorhanden. Bis 20.12.2026 zählte nur `templates/common/`, eine Änderung an
     `templates/multidomain/site.mk` oder deren `image-customization.lua` baute
     den golden tree nicht neu.
 - Passt der Fingerabdruck → prepare entfällt komplett, der Baum bleibt unberührt.

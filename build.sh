@@ -317,6 +317,9 @@ print_origin ()
     (
       PATCHREPOS=""
       . "$PIN_FILE" 2>/dev/null || exit 0
+      if [ -n "${PATCHREPOS_LOCAL_FILE:-}" ]; then
+        . "$PATCHREPOS_LOCAL_FILE" 2>/dev/null || exit 0
+      fi
       for NAME in $PATCHREPOS; do
         PREFIX="PATCHREPO_$(printf '%s' "$NAME" | tr 'a-z-' 'A-Z_')"
         eval "PINNED=\${${PREFIX}_COMMIT:-}"
@@ -816,6 +819,9 @@ golden_fingerprint ()
     ( cd "$SANDBOX_DIR" \
         && find patches templates -type f "${AUSSCHLUSS[@]}" -print0 \
          | sort -z | xargs -0 sha256sum )
+    if [ -n "${PATCHREPOS_LOCAL_FILE:-}" ]; then
+      echo "patchrepos.local=$(sha256sum <"$PATCHREPOS_LOCAL_FILE" | cut -d' ' -f1)"
+    fi
   } | sha256sum | cut -d' ' -f1
 }
 
@@ -4184,6 +4190,16 @@ fi
 # assembled/ und die Metriken.
 BUILDSYS_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 SANDBOX_DIR="$PWD"
+
+# Optionale lokale Patch-Repos des Build-Hosts, nicht in Git (wie
+# build.local.conf): patchrepos.local im Arbeitsverzeichnis, gleiche Form wie
+# die Pin-Datei patchrepos der Site, ergaenzt PATCHREPOS. prepare.sh liest sie
+# zusaetzlich, Herkunft und Fingerabdruck des golden tree beruecksichtigen sie.
+if [ -f "$SANDBOX_DIR/patchrepos.local" ]; then
+  export PATCHREPOS_LOCAL_FILE="$SANDBOX_DIR/patchrepos.local"
+else
+  unset PATCHREPOS_LOCAL_FILE
+fi
 
 # Die Datei, die gerade laeuft. Ein Worker muss genau diese starten und nicht
 # stur "build.sh": laeuft eine Kopie oder eine umbenannte Fassung, bekaeme er
