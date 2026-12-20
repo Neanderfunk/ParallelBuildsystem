@@ -35,6 +35,7 @@ lauf () {
     run_prepare () { printf "prepare(reset=%s,clean=%s,dl=%s) " "$GITRESET" "$MAKECLEAN" "${DOWNLOAD_IN_WORKER:-prepare}" >&3; }
     run_build_step () { printf "golden:%s/%s:%s " "$1" "$2" "$BUILD_PHASE" >&3; }
     status_clear () { :; }
+    write_run_origin () { :; }
     run_parallel () { [ -d "$GLUON_DIR/openwrt/dl" ] && printf "parallel" >&3 || printf "parallel-ohne-dl" >&3; }
     build_parallel >/dev/null
   ' 3>&1)"

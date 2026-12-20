@@ -740,11 +740,15 @@ set_config_defaults ()
 #
 #   origin/<gluonbranch>   Gluons eigene modules-Datei, also OpenWrt,
 #                          packages, routing und gluon samt ihren Pins
-#   templates/common/      die Site-modules (Feed-Pins neanderfunk, ffac,
-#                          community), image-customization.lua, site.mk,
-#                          prepare.sh. Bewusst zu grob: site.conf und i18n
-#                          gehen nur in gluon-site ein, das ohnehin je Domain
-#                          entsteht, loesen hier aber trotzdem einen Neubau aus.
+#   templates/             alle Vorlagen samt common/ und multidomain/: die
+#                          Site-modules (Feed-Pins neanderfunk, ffac,
+#                          community), image-customization.lua, site.mk
+#                          (etwa GLUON_MULTIDOMAIN), prepare.sh. Bewusst zu
+#                          grob: site.conf, domains/ und i18n gehen nur in
+#                          gluon-site ein, das ohnehin je Domain entsteht,
+#                          loesen hier aber trotzdem einen Neubau aus.
+#                          Symlinks zaehlen nicht (find -type f), die Datei,
+#                          auf die sie zeigen, liegt ohnehin unter templates/.
 #   patches/               alle Patch-Inhalte
 #   Targets, Geraete,      welche Geraete und Pakete ueberhaupt gebaut werden
 #   BROKEN
@@ -810,7 +814,7 @@ golden_fingerprint ()
     echo "libc=$(ldd --version 2>/dev/null | sed -n 1p)"
     # Sortiert, damit die Reihenfolge im Dateisystem keine Rolle spielt.
     ( cd "$SANDBOX_DIR" \
-        && find patches templates/common -type f "${AUSSCHLUSS[@]}" -print0 \
+        && find patches templates -type f "${AUSSCHLUSS[@]}" -print0 \
          | sort -z | xargs -0 sha256sum )
   } | sha256sum | cut -d' ' -f1
 }
@@ -2014,8 +2018,8 @@ net_retry ()
 # keinen PKG_MIRROR_HASH und werden je Architektur frisch von GitHub geklont.
 #
 # Einmal je Target mit dem ersten Site-Verzeichnis genuegt: die Paketauswahl
-# steht in image-customization.lua, und alle Domain-Vorlagen sind Symlinks auf
-# "common", waehlen also dieselben Pakete.
+# steht in image-customization.lua, und alle Zeilen der sites-Datei nutzen
+# dieselbe Vorlage (multidomain), waehlen also dieselben Pakete.
 #
 # Sollte das einmal nicht mehr stimmen, faellt trotzdem nichts aus: was hier
 # fehlt, wird beim Bauen nachgeholt wie bisher. Der Schritt beschleunigt und
@@ -4208,10 +4212,12 @@ COLLECTOR_PID=""
 # EXIT-Trap sie bei einem Abbruch des Hauptprozesses beenden kann.
 declare -A WORKER_LAUFEND=()
 
-# Fuer build-info.txt: Startzeitpunkt und Aufruf festhalten, bevor die
-# Argumente durch "shift" verlorengehen.
+# Fuer build-info.txt und herkunft.txt: Startzeitpunkt und Aufruf festhalten.
+# Aus ARGS_OHNE_DETACH, nicht aus "$@": das enthaelt nach dem "set --" oben
+# nur noch die Stellungsargumente, --resume, --restart und --force fehlten.
+# --detach fehlt bewusst, der abgekoppelte Lauf startet ohne.
 BUILD_START_EPOCH="$(date +%s)"
-printf -v BUILD_COMMAND_LINE "%q " "$0" "$@"
+printf -v BUILD_COMMAND_LINE "%q " "$0" ${ARGS_OHNE_DETACH[@]+"${ARGS_OHNE_DETACH[@]}"}
 BUILD_COMMAND_LINE="${BUILD_COMMAND_LINE% }"
 
 # build.sh runs in the configuration directory of a community and finds

@@ -183,11 +183,14 @@ Später Geladenes gewinnt.
   `#`-Zeilen und Leerzeilen werden übersprungen.
   - Feld 1 `RELBRANCH` (stable/broken → Autoupdater-Branch, Manifest)
   - Feld 2 `GLUONBRANCH`, Feld 3 `TEMPLATE_NAME`, Feld 4 `SITE_CODE`, …
-  - key- und nokeys-Variante teilen den `SITE_CODE`, unterscheiden sich im
-    Template-Namen.
-- Templates: `templates/<name>` sind Symlink-Ketten, die in `templates/common/` enden
-  (`site.conf`, `site.mk`, `modules`, `image-customization.lua`, `prepare.sh`,
-  `patchrepos`, `i18n/`). Platzhalter wie `SITECODE`, `DOMAINHASH` ersetzt build.sh.
+  - Die Domainauswahl (`DOMAINS_INCLUDE`/`EXCLUDE`) greift über Feld 3. Wo
+    mehrere Zeilen dieselbe Vorlage nutzen (Multidomain: ffnef-multi und
+    ffnef-multi-key, beide `multidomain`), wählt sie beide zusammen.
+- Templates: `templates/<name>` ist entweder ein eigenes Verzeichnis (bei uns
+  `templates/multidomain/` mit `site.conf`, `site.mk`, `domains/`, `i18n/`,
+  von einem Generator erzeugt) oder eine Symlink-Kette, die in
+  `templates/common/` endet. Platzhalter wie `SITECODE`, `KEYFILESSH` ersetzt
+  build.sh.
 
 ---
 
@@ -483,12 +486,15 @@ build-times.csv                     Zeiten aller Läufe
 - Danach nur noch gelesen (lowerdir aller Overlays).
 - Fingerabdruck in `.overlays/golden.fingerprint`, gebildet aus den
   **Eingaben** (nicht über den Baum):
-  - Gluon-Commit `origin/<branch>`
+  - Gluon-Commit: `GLUON_COMMIT`, wenn gepinnt, sonst `origin/<branch>`
   - Targets (sortiert), `GLUONDEVICES`, `BROKEN`
   - gcc- und libc-Version
-  - `patches/` und `templates/common/` (sha256, ohne Editor-Reste); die
-    Pin-Datei `templates/common/patchrepos` gehört dazu, ein neuer Pin eines
-    Patch-Repos baut den golden tree also neu
+  - `patches/` und alle Dateien unter `templates/` (sha256, ohne
+    Editor-Reste, ohne Symlinks); die Pin-Datei `templates/common/patchrepos`
+    gehört dazu, ein neuer Pin eines Patch-Repos baut den golden tree also
+    neu. Bis 20.12.2026 zählte nur `templates/common/`, eine Änderung an
+    `templates/multidomain/site.mk` oder deren `image-customization.lua` baute
+    den golden tree nicht neu.
 - Passt der Fingerabdruck → prepare entfällt komplett, der Baum bleibt unberührt.
 - Passt er nicht → Neuaufbau. Datei wird vorher gelöscht, ein abgebrochener
   Aufbau gilt also nie als gültig.
