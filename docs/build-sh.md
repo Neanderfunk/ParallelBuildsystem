@@ -440,7 +440,7 @@ build-times.csv                     Zeiten aller Läufe
 | `build-times.csv` | `run_id,timestamp,epoch,build_order,phase,template,site_code,target,seconds,note`; Phasen `run_start`, `prepare`, `download` (je Worker, 7.3), `build`, `finalize`, `run_end` |
 | `.overlays/<target>.log` | Ausgabe eines Workers |
 | `detached.log` | Konsolenausgabe, nur bei `--detach` ohne tmux und screen |
-| `buildinfo/herkunft.txt` | schon während des Laufs: Release, Aufruf, Commits von Firmware-Repo und Buildsystem, Gluon-Pin, Feed-Pins der Site und Patch-Repos. Zuerst gleich nach dem Zusammenbau der Sites (nur Soll), nach prepare noch einmal mit Soll gegen Ist wie in `build-info.txt`. Module und Patch-Repos gelten für die erste Domain. |
+| `buildinfo/herkunft.txt` | schon während des Laufs: Release, Aufruf, Commits von Firmware-Repo und Buildsystem, Gluon-Pin, Feed-Pins der Site und Patch-Repos. Zuerst gleich nach dem Zusammenbau der Sites (nur Soll), nach prepare noch einmal mit Soll gegen Ist wie in `build-info.txt`. Module und Patch-Repos gelten für die erste Domain. Hinter jedem Repo steht `sauber` oder `N Aenderungen`: die Zahl der Zeilen von `git status --porcelain`, also geänderte **und unversionierte** Dateien (von Git ignorierte wie `*.local.conf` zählen nicht). |
 | `buildinfo/<lauf>.summary.txt` | der Kasten vom Laufende (Dauer, Umfang, Erlang, Images, Größen) |
 | `buildinfo/<lauf>.empfehlung.txt` | Empfehlung und Kennzahlen des Collectors (7.6) |
 | `buildinfo/<lauf>.metrics.csv(.gz)` | 1-s-Proben: CPU, iowait, Platte, steal, Phasen, Dirty/Writeback; während des Laufs live als `.csv` |
