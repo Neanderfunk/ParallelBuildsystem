@@ -1,7 +1,9 @@
 # build.sh – Arbeitsweise, Optionen, Parallelbetrieb
 
-Stand 12.09.2026, Branch `v2023.2.x` (bis 12.09. als `v2023.2.x-parallel` entwickelt). Messwerte vom Buildhost
-wir-horst und einem lokalen Messplatz, siehe Abschnitt 8.
+Entstanden im September 2026 unter Gluon v2023.2.x, seitdem fortgeschrieben; im
+Einsatz für Gluon v2025.1.x mit Multidomain-Firmware. Messwerte von unserem
+Bauhost und einem lokalen Messplatz, siehe Abschnitt 8; die Messungen dort
+stammen zum Teil noch aus der Single-Domain-Zeit (86 Bauzeilen).
 
 ---
 
@@ -129,8 +131,8 @@ Später Geladenes gewinnt.
 | `SBRANCH_FIXED` | | String für `fixed`. Kommt der feste Name aus `build.local.conf`, muss ihn die Kommandozeile bestätigen: `CONFIRM_SBRANCH_FIXED=<Name>` |
 | `RELEASE_CHECK_URL` | | Basis-URL der veröffentlichten Firmware (`<URL>/<zweig>/<verz>/sysupgrade/<zweig>.manifest`). Leer: Release-Name nur gegen fertige Läufe unter `images/` geprüft |
 | `RELEASE_CHECK_BRANCHES` | `stable broken experimental` | Zweige, deren Manifeste die Release-Prüfung liest |
-| `MAKECLEAN` | `true` | einmal je Lauf `make clean` für jedes Target |
-| `GITRESET` | `true` | Gluon, Module und Feeds hart auf den Remote-Stand |
+| `MAKECLEAN` | `false` | einmal je Lauf `make clean` für jedes Target |
+| `GITRESET` | `false` | Gluon, Module und Feeds hart auf den Remote-Stand |
 | `MAKE_J_VAL` | `0` | make-Jobs, 0 = Kerne × `MAKE_J_FACTOR` |
 | `MAKE_J_FACTOR` | `2` | |
 | `BROKEN` | `1` | auch als broken markierte Geräte bauen |
@@ -141,7 +143,8 @@ Später Geladenes gewinnt.
 | `GLUON_SITE_VERSION` | Datum | Versionsstempel der site.conf |
 | `GLUONDEVICES` | leer | leer = alle Geräte, sonst Liste |
 | `GLUON_COMMIT` | leer | leer = Kopf des Gluon-Zweigs aus der sites-Datei; gesetzt = genau dieser Commit (muss auf dem Zweig liegen, sonst Abbruch), geht in den Fingerabdruck und in `build-info.txt` ein |
-| `SIGNKEY_FILE` | | Schlüssel unter `buildkeys/` |
+| `SIGNKEY_FILE` | `untrustworthy-buildbot-signkey.priv` | Schlüssel unter `buildkeys/` |
+| `GLUON_REPO` | Gluon auf GitHub | Quelle für den ersten Klon von `gluon/`, etwa ein lokaler Spiegel; auch aus der Umgebung |
 | `BUILD_ORDER` | `domain` | seriell: `domain` (alle Targets einer Domain) oder `target` (alle Domains eines Targets) |
 | `BUILD_TIMES_FILE` | `build-times.csv` | CSV je Bauschritt, wird angehängt |
 | `WORKERS` | `1` | Zahl gleichzeitiger Targets; `auto` = Empfehlung des letzten Laufs |
@@ -174,7 +177,7 @@ Später Geladenes gewinnt.
 
 ### 3.4 domains.conf und Sites-Datei
 
-- `SITES_FILE` – z. B. `sites.nefall.sta` (stable) oder `sites.nefall.bro` (broken).
+- `SITES_FILE` – z. B. `sites.nefall.multi` (stable) oder `sites.nefall.multi.bro` (broken).
 - `DOMAINS_INCLUDE=( all )` oder eine Liste von **Template-Namen** (Feld 3,
   z. B. `21_dias-key`); `DOMAINS_EXCLUDE` gewinnt.
 - Unbekannter Name → Abbruch (kein stilles Falschbauen).
@@ -202,13 +205,16 @@ Später Geladenes gewinnt.
 2. `resolve_workers` (`auto` → Zahl), bei `WORKERS` ≥ 2 → `BUILD_ORDER=parallel`
 3. `preflight_check` – **alle** Mängel auf einmal, in zwei Sorten:
    - **für den Bau nötig → Abbruch:** git make patch sed grep awk find xargs
-     cp rsync sort tee date stat mktemp gzip sha256sum getconf sync df tail,
-     `/usr/bin/ecdsasign` (Paket ecdsautils), Signaturschlüssel lesbar
+     cp rsync sort tee date stat mktemp gzip sha256sum getconf sync df tail
+     getent timeout, `/usr/bin/ecdsasign` (Paket ecdsautils),
+     Signaturschlüssel lesbar
+   - **Parallelbetrieb** (unshare, setsid, flock, bash ≥ 5.1, **Selbsttest**
+     mit echtem rootless Overlay-Mount, siehe 7.9) fehlt bei `WORKERS` ≥ 2 →
+     Abbruch; seriell mit einem Worker und der konfigurierten `BUILD_ORDER`
+     nur mit `--force`
    - **nur für Zugaben → fette Warnung, Lauf geht weiter:**
-     - Parallelbetrieb (unshare, setsid, flock, bash ≥ 5.1, **Selbsttest** mit
-       echtem rootless Overlay-Mount, siehe 7.9) → seriell mit einem Worker
-       und der konfigurierten `BUILD_ORDER`
-     - python3 → ohne Collector (`METRICS=false`)
+     - python3 → ohne Collector (`METRICS=false`) und ohne Overlay-Prüfung
+       nach dem Bau
    - Jeder solche Rückfall steht am Ende des Laufs noch einmal im Log
      („Dieser Lauf lief NICHT wie konfiguriert“), wie auch der Rückfall der
      Platzprüfung
@@ -218,12 +224,16 @@ Später Geladenes gewinnt.
      auf Stand bringt ihn `GITRESET`
 4. `tests/check-site-conf.sh --optional` – Lua-Syntax von site.conf und
    image-customization.lua (ohne Lua nur Warnung)
-5. SBRANCH bestimmen, Sites-Datei parsen, Targets auflösen
+5. SBRANCH bestimmen, Sites-Datei parsen, `release_name_check` (der
+   Release-Name darf noch nicht vergeben sein, siehe 3.2
+   `RELEASE_CHECK_URL`), Targets auflösen
 6. `prepare_run_state` – neuer Lauf / `--resume` / `--restart`
 7. `space_check` – reicht der Platz? sonst weniger Worker oder seriell
 8. `generate_all_site_configs` – je Domain `assembled/<template>/<code>/`
    aus dem Template, Platzhalter ersetzt (**räumt `assembled/` jedes Mal**)
-9. `build_all_images`
+9. `write_run_origin soll` – `images/running/buildinfo/herkunft.txt` mit den
+   Soll-Ständen, vor prepare; nach prepare kommt die volle Fassung
+10. `build_all_images`
 
 ### 4.2 prepare (einmal je Lauf, bzw. einmal je golden tree)
 
@@ -336,7 +346,7 @@ Später Geladenes gewinnt.
 
 ### 5.1 Netzausfall: Wiederholung und Schlafmodus
 
-Anlass: In der Nacht zum 12.09.2026 fiel am Standort von wir-horst das Netz
+Anlass: In der Nacht zum 12.09.2026 fiel am Standort unseres Bauhosts das Netz
 aus. Der Lauf endete um 00:04 im golden tree, weil `make` beim Bauen von
 ath79-mikrotik eine Quelle nachholen wollte. Seitdem laufen alle Schritte, die
 am Netz hängen, über `net_retry`: `git clone` (Gluon), `make update`,
@@ -402,17 +412,19 @@ images/
     buildinfo/                      Collector live: <lauf>.metrics.csv, .io.csv, .io-top.csv, .collector.log
                                     herkunft.txt: Pins und Commits, gleich nach dem Start
     packages/                       Gluon-Pakete
-    opkg-2023.2.x/gluon-<sbranch>/<target>/<sub>/   opkg-Feeds
+    opkg-<gluon>/gluon-<sbranch>/<target>/<sub>/    opkg-Feeds, etwa opkg-2025.1.x
     <template>/<code>/
       sysupgrade/  factory/  other/ Images, Manifest
       site/                         Site-Konfig, build.sh, Konfigs,
                                     prepare.log, build-info.txt, build.log.gz
   images-<epoch>/                   fertiger Lauf
     buildinfo/                      <lauf>.summary.txt, .empfehlung.txt, .metrics.csv.gz,
-                                    .io.csv.gz, .io-top.csv.gz, .build-times.csv, .collector.log
+                                    .io.csv.gz, .io-top.csv.gz, .build-times.csv, .collector.log,
+                                    herkunft.txt, config-*, config-diff-*, rootfs-*, overlay-*.txt
 assembled/                          erzeugte Site-Konfigs, Roh-Logs laufender Schritte
 .overlays/                          Parallelbetrieb: Worker-Overlays, golden.fingerprint
-metrics/                            Collector: <lauf>.csv, empfehlung.txt
+metrics/                            Collector: <lauf>.csv, .io.csv, .io-top.csv, .log,
+                                    <lauf>.empfehlung.txt
 build-times.csv                     Zeiten aller Läufe
 ```
 
@@ -433,6 +445,9 @@ build-times.csv                     Zeiten aller Läufe
 | `buildinfo/<lauf>.io-top.csv(.gz)` | stärkste Prozessnamen je Worker, alle 10 s (7.6) |
 | `buildinfo/<lauf>.build-times.csv` | die Schrittzeiten nur dieses Laufs |
 | `buildinfo/<lauf>.collector.log` | Ergebniszeile des Collectors |
+| `buildinfo/config-<template>-<site>-<target>.txt` | OpenWrt-`.config` der ersten Site je Target; für jede weitere Site `config-diff-…` mit `diff -u` dagegen (Diagnose, 7.9d) |
+| `buildinfo/rootfs-<template>-<site>-<target>.txt` | Größe von `root.orig-*`, Zahl und Summe der Geräte-Rootfs, die 25 größten Dateien (Diagnose, 7.9c) |
+| `buildinfo/overlay-<template>-<site>-<target>.txt` | freier Overlay-Platz je Gerät nach dem Bau, Warnung bei knappen Geräten (braucht python3) |
 
 - Kontrolle eines Laufs: Zahl der `build`-Zeilen je `run_id` gegen `steps`
   aus `run_start`; ohne `run_end` wurde hart abgeschossen.
@@ -468,7 +483,7 @@ build-times.csv                     Zeiten aller Läufe
    Targets ohne Vorgeschichte vorn); bis zu `WORKERS` gleichzeitig, Start im
    Abstand von `WORKER_START_DELAY`. Die Reihenfolge steht im Log
 3. `make -j` je Worker: Kerne × `MAKE_J_FACTOR` **geteilt durch die Zahl
-   gleichzeitig möglicher Worker**, mindestens 2 (wir-horst, 6 Worker:
+   gleichzeitig möglicher Worker**, mindestens 2 (unser Bauhost, 6 Worker:
    `-j 12` statt 72). Der golden tree im Hauptprozess baut mit dem vollen
    Wert. Ein ausdrückliches `MAKE_J_VAL` gilt unverändert
 4. Jeder Worker: **ein Target über alle Domains**, in seinem Overlay
@@ -615,11 +630,11 @@ build.sh (Hauptprozess, eigene UID)
   - ausgewiesen als `*_mittel` (Parallelphase), `*_alle_belegt` und
     `blocked_max`, noch nicht in der Empfehlung
 - steal time: Zeit, die der Hypervisor den vCPUs für andere Lasten entzieht.
-  Das ist das Einzige, was ein KVM-Gast wie wir-horst davon sieht. Sie wird nur
+  Das ist das Einzige, was ein KVM-Gast wie unser Bauhost davon sieht. Sie wird nur
   ausgewiesen (Ergebniszeile, `steal_kerne_*` in `empfehlung.txt`, CSV-Spalte
   `steal`), nicht in die Empfehlung eingerechnet
 - **Schreib- und Leselast je Worker** (seit 19.11.2026, `<lauf>.io.csv` und
-  `<lauf>.io-top.csv`): Anlass war `26111822bro`. Dort schrieb wir-horst
+  `<lauf>.io-top.csv`): Anlass war `26111822bro`. Dort schrieb der Bauhost
   zweimal je eine halbe Stunde 150–160 MB/s bei 6–16 aktiven Kernen, während
   die ersten Key-Schritte liefen, und die Systemwerte sagten nicht, wer
   schreibt.
@@ -655,7 +670,7 @@ build.sh (Hauptprozess, eigene UID)
   Telefonvermittlung): die mittlere Zahl gleichzeitig belegter Worker über die
   Parallelphase, in `metrics/empfehlung.txt` als `worker_erlang`. Der Kasten am
   Ende des Laufs rechnet ihn unabhängig aus der Zeiten-CSV nach (Schrittzeit
-  ÷ Wandzeit). wir-horst mit 6 Workern: erster Lauf 4,6 Erl, zweiter Lauf
+  ÷ Wandzeit). Unser Bauhost mit 6 Workern: erster Lauf 4,6 Erl, zweiter Lauf
   4,9 Erl (Kasten) und 5,0 Erl (Collector). Die beiden unabhängigen
   Rechenwege stimmen also überein
 - **Wirksame Worker = min(`WORKERS`, Targets).** Ein Worker baut ein Target
@@ -722,11 +737,11 @@ build.sh (Hauptprozess, eigene UID)
   aus `WORKERS=auto`). `WORKERS=1` ist gewollt seriell und braucht kein
   `--force`.
 - Bis 16.10.2026 lief der Lauf hier ohne Abbruch seriell weiter. Auf
-  wir-horst sperrte nach einem Reboot AppArmor die User-Namespaces wieder
+  Unser Bauhost sperrte nach einem Reboot AppArmor die User-Namespaces wieder
   (der Schalter stand nur zur Laufzeit auf 0), und ein Volllauf mit 86
   Domains fiel erst nach 9 h als seriell auf.
 - Die Einrichtung einmal als root, der Build-User selbst braucht keine Rechte.
-- wir-horst: overlay-Modul war anfangs nicht geladen, jetzt über
+- Unser Bauhost: overlay-Modul war anfangs nicht geladen, jetzt über
   `modules-load.d` dauerhaft. Der AppArmor-Schalter steht seit 16.10.2026 in
   `/etc/sysctl.d/99-…` (die `99-` schlägt Ubuntus `10-apparmor.conf`).
 
@@ -790,7 +805,7 @@ NAND-Geräte (UBI, tar), Alias-Links und Geräte ohne Grenze fallen heraus.
   2 Blöcke plus 2 % der Größe, bei 64-KB-Blöcken und kleinem Overlay
   3 Blöcke = 192 KB), `df` zählt sie als belegt; Gluon belegt nach dem
   Einrichten rund 96 KB; dazu Platz, damit jffs2 beim Schreiben aufräumen
-  kann. Bestätigt werden soll die Grenze mit Test E der Abnahme.
+  kann. Am Gerät bestätigt ist die Grenze noch nicht (Messung im laufenden Betrieb steht aus).
 - Die Grenze ist OpenWrts `IMAGE_SIZE`; wo die kleiner ist als die
   Partition (z. B. UniFi AP), liegt der Wert etwas zu niedrig, also auf der
   sicheren Seite.
@@ -806,8 +821,8 @@ Zusatzpakete.
 
 ```
 scripts/build-top                      # auf dem Buildhost: aktuelles Verzeichnis oder letzter Lauf
-scripts/build-top --dir /home/build/firmware2025.1.x
-scripts/build-top --url https://imageslive.ffdus.de/images2023.2ad
+scripts/build-top --dir /pfad/zum/konfigurationsverzeichnis
+scripts/build-top --url https://<spiegel>/<images-verzeichnis>
 scripts/build-top --once --size 160x50 # ein Bild auf stdout
 ```
 
@@ -839,7 +854,7 @@ scripts/build-top --once --size 160x50 # ein Bild auf stdout
 
 ## 8. Messwerte und Abschätzungen
 
-### 8.1 Kostenstruktur (wir-horst, seriell, 22 Targets)
+### 8.1 Kostenstruktur (Bauhost, seriell, 22 Targets)
 
 | Posten | Zeit |
 |---|---|
@@ -862,13 +877,13 @@ scripts/build-top --once --size 160x50 # ein Bild auf stdout
 
 ### 8.2 Hosts
 
-| | wir-horst | lokaler Messplatz |
+| | Bauhost | lokaler Messplatz |
 |---|---|---|
 | CPU | Xeon E5-2698 v4, KVM-Gast 2×18 vCPU, numa | Ryzen 9 5950X, 32 Threads (WSL2) |
 | RAM | 118 GB | 31 GB |
 | Platte | virtio-scsi-single, iothread, ZFS-Mirror 2× PM983, ext4 im Gast | NVMe |
 
-### 8.3 Auslastung (wir-horst, seriell)
+### 8.3 Auslastung (Bauhost, seriell)
 
 | Phase | aktive Kerne (Mittel) | Median | Auslastung | Platte |
 |---|---|---|---|---|
@@ -916,9 +931,14 @@ scripts/build-top --once --size 160x50 # ein Bild auf stdout
 
 ### 8.6 Laufzeit-Abschätzung
 
+Stand der Single-Domain-Zeit (bis November 2026, bis zu 86 Bauzeilen). Seit
+18.11.2026 gibt es nur noch zwei Bauzeilen (Multidomain mit und ohne
+SSH-Schlüssel); zum Vergleich der Lauf `26122000bro`: 2 Domains × 11 Targets
+in 2 h 54 min mit 4 Workern.
+
 - seriell: **170 + D × 94 min**
 - parallel: **264 + (D − 1) × 94 / F min** (golden tree + Rest verteilt)
-- **F ist nicht W.** Gemessen auf wir-horst mit W = 6 (8.7): **F = 2,7–2,8**.
+- **F ist nicht W.** Gemessen auf dem Bauhost mit W = 6 (8.7): **F = 2,7–2,8**.
   Ein Schritt dauert unter Last 1,7× so lange wie seriell, und im Mittel sind
   4,6–4,9 der 6 Worker belegt: F ≈ Erl ÷ 1,7.
 - Mit 22 Targets ist F eher größer: Die Warteschlange bleibt länger voll, der
@@ -938,7 +958,7 @@ scripts/build-top --once --size 160x50 # ein Bild auf stdout
   ~48 h mit F = 2,8, ~38 h mit F = 3,5).
 - Die frühere Schätzung mit F = W (86 Domains ~27 h) war zu optimistisch.
 
-### 8.7 Parallelläufe auf wir-horst (gemessen)
+### 8.7 Parallelläufe auf dem Bauhost (gemessen)
 
 #### Lauf 1 (10.09.2026)
 
@@ -1059,7 +1079,7 @@ Warteschlange nach Dauer und mit PSI im Collector.
 - **Die Empfehlung ist jetzt 8** („1 statt 2 Wellen“). Nächster Versuch:
   `WORKERS=8`.
 - Mögliche nächste Stufe gegen I/O: die upperdirs der Worker auf tmpfs
-  (wir-horst: 113 GB RAM, 8 Worker ~25 GB). Das braucht user-xattrs auf
+  (Bauhost: 113 GB RAM, 8 Worker ~25 GB). Das braucht user-xattrs auf
   tmpfs, hängt also vom Kernel ab.
 
 #### Lauf 5 und 6 (12.09.2026, `26091123bro` und `26091206bro`): Wiederholung
@@ -1114,7 +1134,7 @@ Pull nach Lauf 6 gestartet.
   Volllast 0,92 (7 Worker), 0,82 (5), 0,70 (4), 0,59 (2), **0,54 (1)**.
   ath79-generic: ~12,3 min je Schritt mit 9 Workern, 6,7 min allein. Die
   Raumtemperatur am Rack blieb dabei konstant bei 32,3 °C, ein Abend-Effekt
-  ist es also nicht. Kandidaten bleiben Takt (Temperaturzone 0 von pepm1
+  ist es also nicht. Kandidaten bleiben Takt (Temperaturzone 0 des Hypervisors
   unter Last bei 88–89 °C) und Platte (util p95 92 %).
 - Collector-Empfehlung **10**; wirkt erst bei mehr als 9 Targets. Nächster
   Hebel wäre ein zweiter Worker für ath79-generic (Domains oder Geräte
@@ -1127,14 +1147,16 @@ Pull nach Lauf 6 gestartet.
   key-Firmwares bleiben einzeln.
 - stable: 86 → 44 Varianten (~66 h seriell gespart); broken (> 90 % key):
   praktisch kein Gewinn.
-- Offen: passt ein Image mit 43 Domain-Konfigurationen auf 4-MB-Geräte?
+- Entschieden 18.11.2026: nur noch Multidomain, eine Firmware mit und eine
+  ohne SSH-Schlüssel. Geräte mit 4 MB Flash baut Gluon 2025.1 ohnehin nicht
+  mehr, sie bleiben auf der Gluon-2021.1-Linie.
 
 ---
 
 ## 9. Grenzen und offene Punkte
 
-- Parallelbetrieb auf wir-horst: zwei Läufe erfolgreich (8.7, 10. und
-  11.09.2026), golden-Neuaufbau und 6 Worker gleichzeitig im echten Bau.
+- Parallelbetrieb läuft seit September 2026 regulär (Läufe in 8.7 und
+  `docs/parallel-builds/data/`).
 - **Größter Posten bei wenigen Domains ist jetzt der golden tree** (Lauf 2:
   44 % der Laufzeit, seriell über die Targets). Nächster Hebel, falls es sich
   lohnt: dessen Targets verteilen. Das ist nicht trivial, weil alle in
@@ -1145,24 +1167,24 @@ Pull nach Lauf 6 gestartet.
   `sy` bis 30 %, `wa` ~1 %. PSI io `full` avg300 23 %, avg10 0,4 %; PSI cpu
   `some` avg300 12 %. Es gibt also beides in Schüben: CPU-Überbelegung (jeder
   Worker baut mit `-j` = Kerne × 2) und I/O-Stau. Der Collector misst das
-  seit der PSI-Erweiterung je Lauf. Die Ursache ist nicht gemessen. wir-horst ist ein
+  seit der PSI-Erweiterung je Lauf. Die Ursache ist nicht gemessen. Der Bauhost ist ein
   KVM-Gast; andere Lasten auf dem Hypervisor sieht der Gast nicht, sie
   erklären also einen Teil der Streuung zwischen Läufen. Einsehen ließe
-  sich das, am Ergebnis ändert es aber wenig. Von innen sichtbar ist nur die steal time.
-  Der Collector erfasst sie seit `buildcollect` mit steal-Spalte (7.6), und der
-  nächste Lauf zeigt, ob sie eine Rolle spielt.
+  sich das, am Ergebnis ändert es aber wenig. Von innen sichtbar ist nur die
+  steal time; in Lauf 3 lag sie bei 0,05 Kernen (8.7), der Hypervisor war
+  also nicht die Ursache.
 - `SPACE_UNIT_MB` als Mittel über alle Targets unterschätzt Läufe mit großen
   Targets (8.5). Eine Größe je Target wäre genauer.
-- Nach Lauf 3 umgesetzt, in Lauf 4 gemessen (8.7):
-  Empfehlung nach Wellen (7.6), die längsten Targets zuerst und `-j` je
-  Worker geteilt (7.2). Der nächste Lauf auf wir-horst zeigt die Wirkung;
-  zum Vergleich stellt `MAKE_J_VAL=72` das alte `-j` wieder her.
+- Nach Lauf 3 umgesetzt und ab Lauf 4 gemessen (8.7): Empfehlung nach Wellen
+  (7.6), die längsten Targets zuerst und `-j` je Worker geteilt (7.2). Zum
+  Vergleich stellt `MAKE_J_VAL=72` das alte `-j` wieder her.
 - Log eines gescheiterten Schritts geht beim `--resume` verloren
   (liegt ungepackt in `assembled/`).
 - Abschluss aller Domains erst am Ende des Parallellaufs – die Site-Verzeichnisse
   (Manifest, `build.log.gz`) erscheinen spät, die Target-Logs aber schon früher.
-- Laufzeit-Abschätzung 8.6 beruht auf dem gemessenen Faktor F mit 6 Targets.
-  Für den Volllauf mit 22 Targets liefert erst ein echter Lauf den Wert.
+- Laufzeit-Abschätzung 8.6 beruht auf dem gemessenen Faktor F mit 6 Targets;
+  der Volllauf `26091920sta` (22 Targets) liegt in
+  `docs/parallel-builds/data/release-26091920sta/`.
 
 ## Release-Name nur einmal (seit 18.11.2026)
 
@@ -1175,12 +1197,12 @@ Single-Domain-Stands, weil `SBRANCH_FIXED` in einer liegengebliebenen
 `build.local.conf` stand.
 
 Ausnahme für den seltenen Nachbau eines vergessenen Targets, nur auf der
-Kommandozeile: `REBUILD_EXISTING_RELEASE=1 ../build.sh ...`. Auch dann muss
+Kommandozeile: `REBUILD_EXISTING_RELEASE=1 ../ParallelBuildsystem/build.sh ...`. Auch dann muss
 jede Variante des Baus (site_code aus `templates/<T>/site.conf`, Zweig aus der
 sites-Datei) im veröffentlichten Stand vorkommen; ein Multi-Domain-Bau unter
 dem Namen eines Single-Domain-Stands bleibt gesperrt. Kopf und Abschlussbericht
 nennen den Nachbau. Welche Targets im Feldstand fehlen, prüft build.sh nicht:
 hochladen nur die fehlenden, nie ein veröffentlichtes Image überschreiben.
 
-Test: `tests/release-name-check.sh` (lokaler HTTP-Server, 15 Fälle).
+Test: `tests/release-name-check.sh` (lokaler HTTP-Server, 13 Fälle und die Nachbau-Notiz).
 
