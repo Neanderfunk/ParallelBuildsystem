@@ -3444,6 +3444,32 @@ run_parallel ()
   fi
 }
 
+# prepare.log gehoert zum golden tree: es beschreibt, was in ihm steckt.
+# Entfaellt prepare, weil der Fingerabdruck stimmt, fehlte es sonst in
+# assembled/ (das jeder Lauf abraeumt), und mit ihm die Patchliste in
+# build-info.txt und prepare.log im site-Verzeichnis. Darum liegt eine Kopie
+# neben dem Fingerabdruck und kommt zurueck, wenn prepare entfaellt.
+GOLDEN_PREPARE_LOG_FILE_NAME="golden.prepare.log"
+
+golden_prepare_log_save ()
+{
+  local LOG="$SANDBOX_DIR/assembled/prepare.log"
+  [ -f "$LOG" ] || return 0
+  cp -- "$LOG" "$OVL_DIR/$GOLDEN_PREPARE_LOG_FILE_NAME"
+}
+
+golden_prepare_log_restore ()
+{
+  local KOPIE="$OVL_DIR/$GOLDEN_PREPARE_LOG_FILE_NAME"
+  if [ -f "$KOPIE" ]; then
+    mkdir -p -- "$SANDBOX_DIR/assembled"
+    cp -- "$KOPIE" "$SANDBOX_DIR/assembled/prepare.log"
+    echo "prepare.log vom Aufbau dieses golden tree uebernommen."
+  else
+    echo "Kein prepare.log zum golden tree (aelterer Aufbau): build-info.txt bleibt ohne Patchliste."
+  fi
+}
+
 # Parallelbetrieb: golden tree sicherstellen, dann alle Targets parallel.
 #
 # GOLDEN_COMPILE=false (Baum je Target): der golden tree wird nur vorbereitet
@@ -3468,8 +3494,10 @@ build_parallel ()
 
   if [ "$IST" = "$GFP" ]; then
     echo "Golden tree ist aktuell (Fingerabdruck ${GFP:0:16}) - prepare entfaellt, der Baum bleibt unberuehrt."
+    golden_prepare_log_restore
   elif [ "$GOLDEN_COMPILE" != true ] && [ "$IST" = "$GFP prepared" ]; then
     echo "Golden tree ist aktuell vorbereitet (Fingerabdruck ${GFP:0:16}) - prepare entfaellt, die Worker bauen jedes Target ganz."
+    golden_prepare_log_restore
   elif [ "$GOLDEN_COMPILE" != true ]; then
     echo "Baum je Target (GOLDEN_COMPILE=false): golden tree wird nur vorbereitet (prepare mit Reset und Clean), dann bauen die Worker jedes Target ueber alle Domains."
 
@@ -3480,6 +3508,7 @@ build_parallel ()
     run_prepare
 
     mkdir -p -- "$OVL_DIR"
+    golden_prepare_log_save
     echo "$GFP prepared" > "$GOLDEN_FP_FILE"
     echo "Golden tree vorbereitet (Fingerabdruck ${GFP:0:16})."
   else
@@ -3505,6 +3534,7 @@ build_parallel ()
     done
 
     mkdir -p -- "$OVL_DIR"
+    golden_prepare_log_save
     echo "$GFP" > "$GOLDEN_FP_FILE"
     echo "Golden tree steht (Fingerabdruck ${GFP:0:16})."
   fi

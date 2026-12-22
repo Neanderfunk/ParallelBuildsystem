@@ -431,7 +431,8 @@ images/
                                     .io.csv.gz, .io-top.csv.gz, .build-times.csv, .collector.log,
                                     herkunft.txt, config-*, config-diff-*, rootfs-*, overlay-*.txt
 assembled/                          erzeugte Site-Konfigs, Roh-Logs laufender Schritte
-.overlays/                          Parallelbetrieb: Worker-Overlays, golden.fingerprint
+.overlays/                          Parallelbetrieb: Worker-Overlays, golden.fingerprint,
+                                    golden.prepare.log
 metrics/                            Collector: <lauf>.csv, .io.csv, .io-top.csv, .log,
                                     <lauf>.empfehlung.txt
 build-times.csv                     Zeiten aller Läufe
@@ -520,6 +521,10 @@ build-times.csv                     Zeiten aller Läufe
     `templates/multidomain/site.mk` oder deren `image-customization.lua` baute
     den golden tree nicht neu.
 - Passt der Fingerabdruck → prepare entfällt komplett, der Baum bleibt unberührt.
+  `prepare.log` kommt dann aus `.overlays/golden.prepare.log`, der Kopie vom
+  Aufbau des golden tree. Bis 22.12.2026 fehlte es in solchen Läufen, und mit
+  ihm der Abschnitt "Patches" in `build-info.txt` (zuerst bemerkt an
+  26122201sta, das auf dem golden tree von 26122112bro baute).
 - Passt er nicht → Neuaufbau. Datei wird vorher gelöscht, ein abgebrochener
   Aufbau gilt also nie als gültig.
 - Serieller Lauf mit `MAKECLEAN` oder `GITRESET` verwirft den Fingerabdruck
