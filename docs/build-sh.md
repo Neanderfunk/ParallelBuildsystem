@@ -281,7 +281,8 @@ Später Geladenes gewinnt.
 ### 4.4 Abschluss (finalize, je Domain)
 
 - `make manifest` → `sysupgrade/<RELBRANCH>.manifest`
-- `esign` signiert das Manifest (`/usr/bin/ecdsasign`)
+- `esign` signiert das Manifest (`/usr/bin/ecdsasign`). Scheitert das, bricht
+  der Lauf ab, das Manifest bleibt unverändert (Test: `tests/esign.sh`)
 - Site-Konfiguration, build.sh, die drei Konfigurationen, prepare.log ins
   Site-Verzeichnis
 - `build-info.txt` (Herkunft, siehe 6)
@@ -324,8 +325,9 @@ Später Geladenes gewinnt.
   - danach je erledigtem Schritt eine Zeile `build <template> <code> <target>`
     bzw. `finalize <template> <code> -` (O_APPEND, mehrere Worker gleichzeitig ok)
 - Fingerabdruck des Laufs über: BUILD_ORDER, Targets, Domains, alle
-  Konfigurationen inkl. `build.local.conf`, Sites-Datei, `templates/` und
-  `patches/` (sha256). Weicht er bei `--resume` ab → Abbruch, denn eine
+  Konfigurationen inkl. `build.local.conf`, Sites-Datei, `templates/`,
+  `patches/` und, falls vorhanden, `patchrepos.local` (sha256; diese erst seit
+  22.12.2026, vorher blieb ein neuer Pin darin beim Fortsetzen unbemerkt). Weicht er bei `--resume` ab → Abbruch, denn eine
   Fortsetzung mit anderen Eingaben ist keine. Typischer Fall: `git pull`
   zwischen Abbruch und `--resume`. Die Meldung nennt `--restart` als Ausweg,
   und darüber steht, was sich geändert hat: `targets: a b -> a b c`,
@@ -456,6 +458,7 @@ build-times.csv                     Zeiten aller Läufe
 | `buildinfo/<lauf>.build-times.csv` | die Schrittzeiten nur dieses Laufs |
 | `buildinfo/<lauf>.collector.log` | Ergebniszeile des Collectors |
 | `buildinfo/config-<template>-<site>-<target>.txt` | OpenWrt-`.config` der ersten Site je Target; für jede weitere Site `config-diff-…` mit `diff -u` dagegen (Diagnose, 7.9d) |
+| `buildinfo/kernel-<template>-<site>-<target>.txt` | Kernel- und WLAN-Treiberversionen aus dem OpenWrt-Manifest, gleich nach dem Bau abgelegt; daraus entsteht der Abschnitt in `build-info.txt` |
 | `buildinfo/rootfs-<template>-<site>-<target>.txt` | Größe von `root.orig-*`, Zahl und Summe der Geräte-Rootfs, die 25 größten Dateien (Diagnose, 7.9c) |
 | `buildinfo/overlay-<template>-<site>-<target>.txt` | freier Overlay-Platz je Gerät nach dem Bau, Warnung bei knappen Geräten (braucht python3) |
 

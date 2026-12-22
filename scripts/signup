@@ -62,6 +62,9 @@
 #      "opkg-2023.2.x", waehrend im 2025.1-Bau "opkg-2025.1.x" liegt - dasselbe
 #      Muster, nur mit harmloserer Wirkung: das pushd scheiterte, und hochgeladen
 #      wurde ein Archiv des Site-Verzeichnisses unter dem Namen .opkg.7z.
+#   5. Hochgeladen wird als <site>-<subsite>-<lauf>.<endung>.teil und erst am
+#      Ende umbenannt. Bis 22.12.2026 lag ein abgebrochener Upload unter dem
+#      endgueltigen Namen, und der naechste Start hielt ihn fuer fertig.
 # ---------------------------------------------------------------------------
 set -u
 
@@ -130,8 +133,12 @@ fi
 START=$(date +%Y-%m-%d-%H%M)
 NAME="$NAMEKOPF-$START-$LASTIMAGE"
 
-# Raeumt in jedem Fall auf: regulaeres Ende, Fehler, Ctrl-C, SIGTERM.
-trap 'rm -f "$UPLD/$NAME".*' EXIT INT TERM
+# Raeumt in jedem Fall auf: regulaeres Ende, Fehler, Ctrl-C, SIGTERM. INT und
+# TERM muessen selbst beenden, sonst laeuft das Skript nach dem Trap weiter.
+# An 130/143 erkennt signup-alle den Abbruch.
+trap 'rm -f "$UPLD/$NAME".*' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 cd "./$ZIEL" || ende "Verzeichnis fehlt: $ZIEL  (Tippfehler im Aufrufer? Domaene nicht gebaut?)"
 
@@ -154,8 +161,16 @@ packe_und_lade() {
     ( cd "$verzeichnis" && /usr/bin/7z -mx=1 -R "${siebenz_aus[@]}" A "$archiv" * ) \
         || { melde "7z fehlgeschlagen fuer $verzeichnis"; return 1; }
     [ -s "$archiv" ] || { melde "Archiv leer oder fehlt: $archiv"; return 1; }
-    scp -P "$PORT" "$archiv" "$USER@$HOST:." \
+    # Erst unter einem Zwischennamen, nach vollstaendiger Uebertragung
+    # umbenennen: ein halbes Archiv endet nie auf .7z, schon_oben und das
+    # Einspielen auf dem Server koennen es nicht fuer fertig halten. Ohne
+    # Zeitstempel, damit der naechste Versuch den Rest ueberschreibt, statt
+    # einen weiteren danebenzulegen.
+    teil="$NAMEKOPF-$LASTIMAGE.$endung.teil"
+    scp -P "$PORT" "$archiv" "$USER@$HOST:$teil" \
         || { melde "scp fehlgeschlagen: $archiv"; return 1; }
+    ssh -n -p "$PORT" "$USER@$HOST" "mv -f -- '$teil' '$NAME.$endung'" \
+        || { melde "Umbenennen auf $HOST fehlgeschlagen: $teil -> $NAME.$endung"; return 1; }
     rm -f "$archiv"
     printf '%s\n' "signup: $ZIEL -> $NAME.$endung"
 }

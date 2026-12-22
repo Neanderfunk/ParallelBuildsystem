@@ -429,22 +429,19 @@ write_build_info ()
     echo "Targets:        ${TARGETS[*]}"
     echo "Domains:        ${ALL_SITE_CODES[*]}"
 
-    # Nur die Manifeste der Targets dieses Laufs. Unter bin/targets liegen
-    # auch die von Targets, die frueher gebaut wurden und diesmal nicht - make
-    # clean raeumt nur die gebauten. Ohne diese Auswahl standen 5.15.198 und
-    # 5.15.211 nebeneinander (Testlauf 26092701bro). Der Gluon-Target-Name ist
-    # <board>-<subtarget>, das Manifest liegt unter bin/targets/<board>/<subtarget>.
-    local T KERNEL_LINES
-    local -a MANIFEST_DIRS=()
+    # Je Target dieses Laufs eine Datei, geschrieben von
+    # report_kernel_versions gleich nach dem Bau.
+    local T KERNEL_LINES KERNEL_FILE
+    local -a KERNEL_FILES=()
     for T in "${TARGETS[@]}"; do
-      if [ -d "$GLUON_DIR/openwrt/bin/targets/${T%%-*}/${T#*-}" ]; then
-        MANIFEST_DIRS+=( "$GLUON_DIR/openwrt/bin/targets/${T%%-*}/${T#*-}" )
+      KERNEL_FILE="$SANDBOX_DIR/images/running/buildinfo/kernel-$TEMPLATE_NAME-$SITE_CODE-$T.txt"
+      if [ -f "$KERNEL_FILE" ]; then
+        KERNEL_FILES+=( "$KERNEL_FILE" )
       fi
     done
     KERNEL_LINES=""
-    if (( ${#MANIFEST_DIRS[@]} > 0 )); then
-      KERNEL_LINES="$(find "${MANIFEST_DIRS[@]}" -maxdepth 1 -name '*.manifest' -exec \
-                      grep -hE '^(kernel|kmod-mac80211|kmod-mt7915e|kmod-ath10k|kmod-ath9k) ' {} + 2>/dev/null | sort -u || true)"
+    if (( ${#KERNEL_FILES[@]} > 0 )); then
+      KERNEL_LINES="$(sort -u -- "${KERNEL_FILES[@]}")"
     fi
     if [ -n "$KERNEL_LINES" ]; then
       echo
@@ -819,9 +816,7 @@ golden_fingerprint ()
     ( cd "$SANDBOX_DIR" \
         && find patches templates -type f "${AUSSCHLUSS[@]}" -print0 \
          | sort -z | xargs -0 sha256sum )
-    if [ -n "${PATCHREPOS_LOCAL_FILE:-}" ]; then
-      echo "patchrepos.local=$(sha256sum <"$PATCHREPOS_LOCAL_FILE" | cut -d' ' -f1)"
-    fi
+    fingerprint_patchrepos_local
   } | sha256sum | cut -d' ' -f1
 }
 
@@ -1609,6 +1604,17 @@ build_make_args ()
 
 STATE_FILE=""
 
+# Eine Zeile fuer die patchrepos.local (private Patch-Repos), nur der Hash:
+# .build-fingerprint liegt unter images/running und kann oeffentlich sein.
+# Steht im Fingerabdruck des golden tree UND des Laufs. Bis 22.12.2026 fehlte
+# sie im zweiten: nach einem neuen Pin setzte --resume-if-unchanged den alten
+# Lauf fort, und nur die restlichen Targets bekamen den neuen Patchstand.
+fingerprint_patchrepos_local ()
+{
+  [ -n "${PATCHREPOS_LOCAL_FILE:-}" ] || return 0
+  echo "patchrepos.local=$(sha256sum <"$PATCHREPOS_LOCAL_FILE" | cut -d' ' -f1)"
+}
+
 # Kennzeichnet die Eingaben eines Laufs. Weicht der Fingerabdruck beim Resume
 # ab, wurde in der Zwischenzeit etwas geaendert - dann wird abgelehnt, denn
 # sonst mischten sich Images aus zwei Quellstaenden in einem Manifest.
@@ -1648,6 +1654,7 @@ build_fingerprint ()
         cat -- "$FILE"
       fi
     done
+    fingerprint_patchrepos_local
 
     # Editorsicherungen ("modules~") liegen mit im Baum, gehen aber nicht in den
     # Bau ein. Sortiert, damit die Reihenfolge nicht vom Dateisystem abhaengt.
@@ -1690,6 +1697,7 @@ fingerprint_details ()
       echo "datei=$(basename -- "$FILE") $(sha256sum -- "$FILE" | cut -d" " -f1)"
     fi
   done
+  fingerprint_patchrepos_local
   find -L "$SANDBOX_DIR/templates" "$SANDBOX_DIR/patches" \
        -type f  ! -name '*~'  -print0 \
     | sort --zero-terminated \
@@ -2299,6 +2307,39 @@ build_site_target ()
   check_overlay_headroom "$TARGET" "$TEMPLATE_NAME" "$SITE_CODE"
   report_rootfs_size "$TARGET" "$TEMPLATE_NAME" "$SITE_CODE"
   report_openwrt_config "$TARGET" "$TEMPLATE_NAME" "$SITE_CODE"
+  report_kernel_versions "$TARGET" "$TEMPLATE_NAME" "$SITE_CODE"
+}
+
+# Kernel- und WLAN-Treiberversionen aus den OpenWrt-Manifesten dieses
+# Bauschritts, fuer build-info.txt (write_build_info). Gleich nach dem Bau,
+# weil bin/targets im Parallelbetrieb im Overlay des Workers liegt und mit ihm
+# verworfen wird. write_build_info suchte bis 22.12.2026 selbst im golden
+# tree; mit GOLDEN_COMPILE=false steht dort nichts, und der Abschnitt fehlte.
+#
+# Nur das Verzeichnis dieses Targets: unter bin/targets liegen auch Targets
+# aus frueheren Laeufen (Testlauf 26092701bro: 5.15.198 neben 5.15.211). Der
+# Gluon-Target-Name ist <board>-<subtarget>, das Manifest liegt unter
+# bin/targets/<board>/<subtarget>.
+#
+# Ablage: images/running/buildinfo/kernel-<template>-<site>-<target>.txt, bleibt
+# bei --resume also erhalten. Nur Dokumentation, der Bau laeuft weiter.
+report_kernel_versions ()
+{
+  local TARGET="$1" TEMPLATE_NAME="$2" SITE_CODE="$3"
+  local OUT="$SANDBOX_DIR/images/running/buildinfo/kernel-$TEMPLATE_NAME-$SITE_CODE-$TARGET.txt"
+  local BIN="$GLUON_DIR/openwrt/bin/targets/${TARGET%%-*}/${TARGET#*-}"
+  local LINES
+
+  mkdir -p "$(dirname "$OUT")"
+  LINES="$(find "$BIN" -maxdepth 1 -name '*.manifest' -exec \
+           grep -hE '^(kernel|kmod-mac80211|kmod-mt7915e|kmod-ath10k|kmod-ath9k) ' {} + 2>/dev/null | sort -u || true)"
+  if [ -z "$LINES" ]; then
+    rm -f -- "$OUT"
+    echo "  Kernelversion $TARGET: kein OpenWrt-Manifest mit Kernel unter bin/targets - uebersprungen."
+    return 0
+  fi
+  printf '%s\n' "$LINES" > "$OUT"
+  echo "  Kernelversion $TARGET: $(sed -n 's/^kernel - //p' "$OUT" | tr '\n' ' ')- $(basename "$OUT")"
 }
 
 # openwrt/.config des Bauschritts sichern und gegen die erste Site desselben

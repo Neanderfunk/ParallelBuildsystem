@@ -1,6 +1,6 @@
 #!/bin/sh
 
-if [ $# -eq 0 -o "-h" = "$1" -o "-help" = "$1" -o "--help" = "$1" ]; then
+if [ $# -lt 2 -o "-h" = "$1" -o "-help" = "$1" -o "--help" = "$1" ]; then
         cat <<EOHELP
 Aufruf: $0 <secret> <manifest>
 
@@ -21,24 +21,36 @@ EOHELP
 fi
 
 SECRET=$1
-
 manifest=$2
 
-upper=$(mktemp)
-lower=$(mktemp)
+# Jeder Fehler beendet das Skript mit Exitcode 1, und das Manifest bleibt, wie
+# es war. Bis 22.12.2026 ging ein gescheitertes ecdsasign unter: Exitcode 0,
+# Manifest ohne Signatur, der Bau lief gruen durch.
+fehler () { echo "esign: $*" >&2; exit 1; }
 
-awk "BEGIN    { sep=0 }
-     /^---\$/ { sep=1; next }
-              { if(sep==0) print > \"$upper\";
-                else       print > \"$lower\"}" \
-    $manifest
+[ -f "$manifest" ] || fehler "Manifest fehlt: $manifest"
 
-echo $SECRET|/usr/bin/ecdsasign $upper >> $lower  
+tmp=$(mktemp -d) || fehler "kein temporaeres Verzeichnis"
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+upper=$tmp/upper
+lower=$tmp/lower
+: > "$upper" && : > "$lower" || fehler "$tmp nicht beschreibbar"
 
-cat  $upper  > $manifest
-echo ---    >> $manifest
-cat  $lower >> $manifest
+awk -v upper="$upper" -v lower="$lower" '
+         BEGIN   { sep=0 }
+         /^---$/ { sep=1; next }
+                 { if(sep==0) print > upper
+                   else       print > lower }' "$manifest" \
+    || fehler "Manifest nicht lesbar: $manifest"
+[ -s "$upper" ] || fehler "Manifest ist leer: $manifest"
 
-rm -f $upper $lower
+signatur=$(printf '%s\n' "$SECRET" | /usr/bin/ecdsasign "$upper") \
+    || fehler "ecdsasign ist gescheitert, $manifest bleibt ohne diese Signatur"
+[ -n "$signatur" ] || fehler "ecdsasign lieferte keine Signatur fuer $manifest"
 
-
+{ cat "$upper" && echo --- && cat "$lower" && printf '%s\n' "$signatur"; } > "$tmp/neu" \
+    || fehler "neues Manifest nicht schreibbar"
+# cat statt mv: Rechte und Eigentuemer des Manifests bleiben.
+cat "$tmp/neu" > "$manifest" || fehler "$manifest nicht schreibbar"

@@ -383,6 +383,10 @@ else
     fi
 fi
 
+# Ctrl-C beendet den ganzen Lauf, nicht nur die gerade laufende Domaene. Bash
+# wartet auf signup, das vorher sein Archiv wegraeumt.
+trap 'echo "Abgebrochen. Noch einmal starten: Fertiges wird uebersprungen." >&2; exit 130' INT
+
 fehler=0
 # Die Liste kommt ueber Kanal 3, nicht ueber die Standardeingabe. Die
 # gehoert dem Terminal: /usr/bin/sign liest dort den Schluessel, wenn ecdk
@@ -391,7 +395,15 @@ fehler=0
 while read -r -u 3 site sub extra; do
     [ -n "${site:-}" ] || continue
     "$hier/signup" "$dest" "$buildtree" "$flavour" "$site" "$sub" ${extra:-} \
-        || { echo "FEHLER bei $site/$sub" >&2; fehler=$((fehler + 1)); }
+        || {
+            rc=$?
+            if [ "$rc" -ge 128 ]; then
+                echo "Abgebrochen bei $site/$sub (Exitcode $rc)." >&2
+                exit "$rc"
+            fi
+            echo "FEHLER bei $site/$sub" >&2
+            fehler=$((fehler + 1))
+        }
 done 3<<EOF
 $domaenen
 EOF
