@@ -696,7 +696,7 @@ build.sh (Hauptprozess, eigene UID)
   - Luft → wirksame + 1; eine höhere Konfiguration wird weder gesenkt noch
     weiter hochgezählt
   - liegt die Empfehlung über der Target-Zahl, sagt die Begründung „wirkt
-    erst in Läufen mit mehr als N Targets“. So war es beim zweiten horst-Lauf:
+    erst in Läufen mit mehr als N Targets“. So war es beim zweiten Lauf auf dem Buildhost:
     7 Worker bei 6 Targets, gedacht für den Volllauf mit 22
   - `metrics/empfehlung.txt` enthält zusätzlich `targets=` und
     `wirksame_workers=`
@@ -1041,8 +1041,7 @@ Collectors.
 #### Lauf 3 (11.09.2026, `26091115bro`)
 
 `domains-broken.conf`, 4 Domains × **8 Targets** (dazu ath79-mikrotik und
-x86-generic), `WORKERS=6`. Die Auswertung stammt erstmals aus `buildinfo/`
-über imageslive.
+x86-generic), `WORKERS=6`. Die Auswertung stammt erstmals aus `buildinfo/`.
 
 | Phase | Dauer |
 |---|---|
