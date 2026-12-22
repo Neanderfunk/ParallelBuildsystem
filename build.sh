@@ -784,7 +784,15 @@ check_gluon_pin ()
     || abort "GLUON_COMMIT $GLUON_COMMIT gibt es im Gluon-Baum nicht (nach git fetch)."
   git -C "$GLUON_DIR" merge-base --is-ancestor "$GLUON_COMMIT" "origin/$GLUONBRANCH" \
     || abort "GLUON_COMMIT $GLUON_COMMIT liegt nicht auf dem Branch $GLUONBRANCH (Spalte 2 der sites-Datei)."
-  echo "Gluon gepinnt auf $GLUON_COMMIT (Branch $GLUONBRANCH)."
+  # Auf den Pin setzt nur "git reset --hard" (GITRESET=true, beim Aufbau des
+  # golden tree immer). Seriell mit GITRESET=false baut der Baum, wie er ist.
+  if [ "$GITRESET" = true ] || (( WORKERS > 1 )); then
+    echo "Gluon gepinnt auf $GLUON_COMMIT (Branch $GLUONBRANCH)."
+  elif [ "$(git -C "$GLUON_DIR" rev-parse HEAD)" = "$(git -C "$GLUON_DIR" rev-parse "$GLUON_COMMIT^{commit}")" ]; then
+    echo "Gluon steht auf dem Pin $GLUON_COMMIT (Branch $GLUONBRANCH), GITRESET=false."
+  else
+    echo "WARNUNG: GLUON_COMMIT $GLUON_COMMIT wirkt nicht: GITRESET=false, gebaut wird der vorhandene Stand $(git -C "$GLUON_DIR" rev-parse --short HEAD)." >&2
+  fi
 }
 
 # Editor-Reste (SITE_COPY_EXCLUDES, etwa modules~) bleiben aussen vor, sonst

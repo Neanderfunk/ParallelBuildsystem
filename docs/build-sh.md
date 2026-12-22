@@ -142,7 +142,7 @@ Später Geladenes gewinnt.
 | `BUILD_LOG_TIMESTAMPS` | `true` | `[HH:MM:SS]` vor jeder Zeile (braucht gawk) |
 | `GLUON_SITE_VERSION` | Datum | Versionsstempel der site.conf |
 | `GLUONDEVICES` | leer | leer = alle Geräte, sonst Liste |
-| `GLUON_COMMIT` | leer | leer = Kopf des Gluon-Zweigs aus der sites-Datei; gesetzt = genau dieser Commit (muss auf dem Zweig liegen, sonst Abbruch), geht in den Fingerabdruck und in `build-info.txt` ein |
+| `GLUON_COMMIT` | leer | leer = Kopf des Gluon-Zweigs aus der sites-Datei; gesetzt = genau dieser Commit (muss auf dem Zweig liegen, sonst Abbruch), wirkt nur mit `GITRESET=true` (der golden tree setzt es immer), geht in den Fingerabdruck und in `build-info.txt` ein |
 | `SIGNKEY_FILE` | `untrustworthy-buildbot-signkey.priv` | Schlüssel unter `buildkeys/` |
 | `GLUON_REPO` | Gluon auf GitHub | Quelle für den ersten Klon von `gluon/`, etwa ein lokaler Spiegel; auch aus der Umgebung |
 | `BUILD_ORDER` | `domain` | seriell: `domain` (alle Targets einer Domain) oder `target` (alle Domains eines Targets) |

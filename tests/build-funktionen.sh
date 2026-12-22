@@ -6,6 +6,7 @@
 #     neue oder entfernte patchrepos.local
 #   - report_kernel_versions legt Kernel- und Treiberversionen beim Bau ab,
 #     write_build_info nimmt sie auf, auch wenn bin/targets danach weg ist
+#   - check_gluon_pin meldet "gepinnt" nur, wenn der Pin auch wirkt
 #
 #   tests/build-funktionen.sh [build.sh]
 set -o errexit -o nounset -o pipefail
@@ -16,7 +17,8 @@ T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 
 for FN in fingerprint_patchrepos_local build_fingerprint fingerprint_details \
-          explain_fingerprint_change report_kernel_versions write_build_info; do
+          explain_fingerprint_change report_kernel_versions write_build_info \
+          check_gluon_pin; do
   sed -n "/^$FN ()\$/,/^}\$/p" "$BUILD_SH" > "$T/fn"
   [ -s "$T/fn" ] || { echo "FEHLER  $FN nicht gefunden"; exit 1; }
   cat "$T/fn" >> "$T/fn.sh"
@@ -68,6 +70,19 @@ write_build_info "$T" stable m s >/dev/null
 IST="$(sed -n '/^Kernel und WLAN-Treiber/,/^$/p' "$T/build-info.txt" | sed 1d | tr -s ' \n' ' ')"
 pruefe "build-info nennt Versionen aller Targets" "$IST" \
   " kernel - 6.6.1-r1 kmod-ath9k - 6.6.1.9-r1 kmod-mt7915e - 6.6.1.7-r1 "
+
+# --- Gluon-Pin --------------------------------------------------------------
+GLUON_DIR="$T/pin"; git init -q -b zweig "$GLUON_DIR"
+G=(git -C "$GLUON_DIR" -c user.name=t -c user.email=t@localhost)
+"${G[@]}" commit -q --allow-empty -m eins; GLUON_COMMIT="$(git -C "$GLUON_DIR" rev-parse HEAD)"
+"${G[@]}" commit -q --allow-empty -m zwei
+git -C "$GLUON_DIR" update-ref refs/remotes/origin/zweig HEAD
+pin () { GITRESET="$1" WORKERS="$2" check_gluon_pin zweig 2>&1 | cut -d' ' -f1,2; }
+pruefe "Pin mit GITRESET=true"                "$(pin true 1)"  "Gluon gepinnt"
+pruefe "Pin parallel (golden tree setzt neu)" "$(pin false 4)" "Gluon gepinnt"
+pruefe "Pin ohne GITRESET, Baum woanders"     "$(pin false 1)" "WARNUNG: GLUON_COMMIT"
+git -C "$GLUON_DIR" checkout -q "$GLUON_COMMIT"
+pruefe "Pin ohne GITRESET, Baum steht darauf" "$(pin false 1)" "Gluon steht"
 
 if [ "$FEHLER" -ne 0 ]; then echo "$FEHLER Fehler"; exit 1; fi
 echo "alle Faelle bestanden"
