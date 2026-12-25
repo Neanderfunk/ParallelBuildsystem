@@ -228,7 +228,8 @@ build.sh (main process, normal UID)
   (`wait -n -p`). Ubuntu ≥ 23.10 also needs
   `kernel.apparmor_restrict_unprivileged_userns=0`. `build.sh` tests a real
   overlay mount, including `rm -rf` and re-create, before it relies on the
-  mechanism. If the test fails, it builds serially and says so loudly.
+  mechanism. If the test fails, it aborts; with `--force` it builds serially
+  and says so loudly.
 
 **The overlay costs no measurable time.** With the full device set of
 `ramips-mt7621` on the local host, the direct build took 241 s and 219 s

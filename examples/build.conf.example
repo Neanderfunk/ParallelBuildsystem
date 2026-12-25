@@ -31,7 +31,16 @@
 #   datetime  <JJJJMMTTHHMM>, reiner Zeitstempel ohne Branch-Kuerzel.
 #
 SBRANCH_MODE="date"
-SBRANCH_FIXED="26030610sta"
+SBRANCH_FIXED=""
+
+# RELEASE_CHECK_URL       Basis-URL der veroeffentlichten Firmware. Gesetzt:
+#                         vor dem Bau abbrechen, wenn der Release-Name dort
+#                         schon vergeben ist (braucht curl). Leer: nur gegen
+#                         die fertigen Laeufe unter images/ pruefen.
+# RELEASE_CHECK_BRANCHES  Zweige, deren Manifeste dafuer gelesen werden.
+#
+RELEASE_CHECK_URL=""
+RELEASE_CHECK_BRANCHES="stable broken experimental"
 
 
 # --- Aufraeumen vor dem Build ----------------------------------------------
@@ -93,6 +102,18 @@ GLUONDEVICES=""
 #                        build-info.txt nennt den Pin.
 GLUON_COMMIT=""
 SIGNKEY_FILE="untrustworthy-buildbot-signkey.priv"
+
+# APK_PUBKEY_FILE        Ab OpenWrt 25.12: oeffentlicher Teil des Schluessels
+#                        fuer die apk-Paketfeeds, relativ zu buildkeys/. Leer =
+#                        jeder frische Baum bekommt ein eigenes Paar.
+#                        Der private Teil gehoert nicht hierher, sondern als
+#                        APK_SIGNKEY_FILE="/absoluter/pfad" in build.local.conf.
+#                        Siehe docs/build-sh.md 3.5.
+APK_PUBKEY_FILE=""
+
+# GLUON_REPO             Quelle fuer den ersten Klon von gluon/, etwa ein
+#                        lokaler Spiegel. Ohne Angabe Gluon auf GitHub.
+#GLUON_REPO="https://github.com/freifunk-gluon/gluon.git"
 
 
 # --- Baureihenfolge ---------------------------------------------------------
@@ -265,3 +286,21 @@ SITE_COPY_EXCLUDES=( '*.old' '*.backup' '*~' '*.nonworking' )
 # wenn das beschreibbare jffs2-Overlay eines NOR-Geraets unter diesem Wert
 # liegt, in KB. 0 schaltet die Pruefung ab.
 OVERLAY_WARN_KB=448
+
+
+# --- Netz -------------------------------------------------------------------
+#
+# DOWNLOAD_ATTEMPTS     Versuche je Schritt mit Netzfehler. 0 = Quellen nicht
+#                       vorab holen.
+# DOWNLOAD_RETRY_DELAY  Sekunden zwischen diesen Versuchen.
+#
+# Ist das Netz ganz weg, wartet der Lauf, statt zu scheitern:
+# NET_WAIT_INTERVAL     alle so viele Sekunden pruefen, ob es wieder da ist
+# NET_WAIT_MAX          nach so vielen Sekunden aufgeben, 0 = nicht warten
+# NET_CHECK_HOST        womit geprueft wird (Namensaufloesung und TCP 443)
+#
+DOWNLOAD_ATTEMPTS=5
+DOWNLOAD_RETRY_DELAY=30
+NET_WAIT_INTERVAL=600
+NET_WAIT_MAX=7200
+NET_CHECK_HOST="github.com"

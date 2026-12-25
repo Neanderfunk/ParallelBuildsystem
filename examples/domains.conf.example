@@ -20,9 +20,8 @@ SITES_FILE="sites.example"
 # --- Welche Domains daraus gebaut werden ------------------------------------
 #
 # Angesprochen werden Domains ueber ihren **Template-Namen**, also Feld 3 der
-# sites-Datei (z. B. "21_dias-key"). Das ist das einzige Feld, das je Zeile
-# eindeutig ist: die key- und die nokeys-Variante einer Domain teilen sich
-# denselben site_code.
+# sites-Datei (z. B. "multidomain"). Nutzen mehrere Zeilen dasselbe Template,
+# waehlt der Name sie alle zusammen.
 #
 # DOMAINS_INCLUDE   ( all ) baut alle Domains der sites-Datei. Andernfalls
 #                   genau die aufgefuehrten Template-Namen.
@@ -35,6 +34,6 @@ SITES_FILE="sites.example"
 # Zum Ueberspringen einer Domain muss in der sites-Datei nichts mehr
 # auskommentiert werden.
 #
-DOMAINS_INCLUDE=( 21_dias )
+DOMAINS_INCLUDE=( all )
 
 DOMAINS_EXCLUDE=()

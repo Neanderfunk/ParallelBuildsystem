@@ -4452,7 +4452,7 @@ BUILD_COMMAND_LINE="${BUILD_COMMAND_LINE% }"
 # ist, ist besser, als spaeter mit einem raetselhaften "cp: cannot stat
 # 'templates/...'" zu scheitern.
 if [ ! -d "$SANDBOX_DIR/templates" ] || [ ! -d "$SANDBOX_DIR/patches" ]; then
-  abort "build.sh muss aus einem Konfigurationsverzeichnis gestartet werden (einem mit templates/ und patches/, etwa einem Clone von Neanderfunk/FirmwareConfigs oder einer Kopie von examples/), das aktuelle ist $PWD. Von dort als <Pfad-zum-ParallelBuildsystem>/build.sh aufrufen."
+  abort "build.sh muss aus einem Konfigurationsverzeichnis gestartet werden (einem mit templates/ und patches/, etwa einem Clone von Neanderfunk/FirmwareConfigs; examples/ allein genuegt nicht), das aktuelle ist $PWD. Von dort als <Pfad-zum-ParallelBuildsystem>/build.sh aufrufen."
 fi
 
 if [ "$DETACH" = true ] && [ -z "$WORKER_TARGET" ]; then

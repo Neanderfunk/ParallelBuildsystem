@@ -1,20 +1,18 @@
 # ParallelBuildsystem
 
-*Ein Buildsystem für Gluon-Firmware mit vielen Site-Varianten: ein `build.sh`,
-das jede Kombination aus Domain und Target baut, einen golden tree
-wiederverwendet, über die Targets hinweg mit rootless overlayfs Workern
-parallel baut, die Manifeste signiert und die Herkunft jedes Images festhält.
-Im Einsatz bei Freifunk im Neanderland (Neanderfunk) für Gluon v2025.1.x. Ein
-Messbericht (englisch) liegt in [`docs/parallel-builds/`](docs/parallel-builds/).*
-
 `build.sh` baut für jede Domain (Site-Variante) und jedes Target die
 Gluon-Images, signiert die Manifeste mit dem Buildbot-Schlüssel und legt neben
-jedem Ergebnis ab, woraus es entstanden ist (`site/build-info.txt`). Einmal je
-Lauf entsteht ein **golden tree**; die Targets bauen danach parallel in je
-einem Kernel-overlayfs darüber, ohne root und ohne Docker.
+jedem Ergebnis ab, woraus es entstanden ist (`site/build-info.txt`).
 
-Die ausführliche Betreiberdoku mit allen Optionen, Dateien und Fallen steht in
-[`docs/build-sh.md`](docs/build-sh.md).
+Mit `WORKERS` ab 2 bauen mehrere Targets parallel, jedes in einem
+Kernel-overlayfs über einem gemeinsamen Baum (**golden tree**), ohne root und
+ohne Docker. Vorgabe ist `WORKERS=1`, also seriell.
+
+Im Einsatz bei Freifunk im Neanderland (Neanderfunk) für Gluon v2025.1.x.
+
+- [`docs/build-sh.md`](docs/build-sh.md): alle Optionen, Dateien und Fallen
+- [`docs/sites-datei.md`](docs/sites-datei.md): die 33 Felder der Sites-Datei
+- [`docs/parallel-builds/`](docs/parallel-builds/): Messbericht (englisch)
 
 ## Aufbau: Buildsystem und Konfiguration getrennt
 
@@ -41,6 +39,10 @@ cd community-config
 ../ParallelBuildsystem/build.sh --detach build.conf targets.conf domains.conf
 ```
 
+Die Namen der drei Dateien sind frei wählbar, in FirmwareConfigs heißt die
+dritte `domains-multi-bro.conf`. Ein Target hinter den drei Dateien (etwa
+`x86-64`) baut nur dieses, für den ersten Versuch genügt das.
+
 `--detach` startet den Lauf in einer tmux-Sitzung und verbindet sofort; ein
 Lauf dauert Stunden und soll nicht an der SSH-Sitzung hängen.
 
@@ -48,25 +50,30 @@ Ein vollständiges, im Betrieb genutztes Konfigurationsverzeichnis ist
 [Neanderfunk/FirmwareConfigs](https://github.com/Neanderfunk/FirmwareConfigs):
 Templates mit Platzhaltern, `prepare.sh` in zwei Phasen, Patch-Repos über die
 Pin-Datei `templates/common/patchrepos`. In [`examples/`](examples/) liegen die
-drei Konfigurationsdateien und eine sites-Datei mit einer Domain als
-Ausgangspunkt. Allein lauffähig ist das nicht: `templates/`, `patches/` und
-`buildkeys/` bringt `examples/` nicht mit, die kommen aus dem eigenen
-Konfigurationsverzeichnis (Vorlage: FirmwareConfigs).
+drei Konfigurationsdateien und eine Sites-Datei mit einer Zeile. Sie zeigen
+die Form und erklären jede Einstellung. Allein lauffähig sind sie nicht:
+`templates/`, `patches/` und `buildkeys/` gehören ins eigene
+Konfigurationsverzeichnis. Zum Ausprobieren einen Klon von FirmwareConfigs mit
+dessen eigenen Dateien nehmen, der Weg steht dort im README unter „Einrichten“.
 
 ## Voraussetzungen
 
-- Die Abhängigkeiten von Gluon (siehe Gluons „Getting Started“), dazu
+- Die Abhängigkeiten von Gluon (siehe Gluons
+  [Getting Started](https://gluon.readthedocs.io/en/v2025.1.x/user/getting_started.html)), dazu
   `ecdsautils` (signiert die Manifeste), `lua5.1`, `python3` (Collector und
-  Overlay-Prüfung nach dem Bau; ohne fehlen beide still), `rsync`, `tmux` oder
-  `screen` für `--detach`.
+  Overlay-Prüfung nach dem Bau; ohne läuft der Bau mit einer Warnung weiter),
+  `rsync`, `tmux` oder `screen` für `--detach`, `curl` für
+  `RELEASE_CHECK_URL`.
 - Gluon 2025.1 (OpenWrt 24.10) braucht zusätzlich `clang` und `llvm` für
   BPF; die volle Liste steht in der README von FirmwareConfigs. Für Gluon
   2023.2 (OpenWrt 23.05) galt: Host-Compiler bis GCC 13.
-- Parallelbetrieb braucht rootless Kernel-overlayfs: Linux ≥ 5.11,
+- Parallelbetrieb (`WORKERS` ab 2) braucht rootless Kernel-overlayfs: Linux ≥ 5.11,
   util-linux ≥ 2.38, bash ≥ 5.1; unter Ubuntu ≥ 23.10 zusätzlich
   `kernel.apparmor_restrict_unprivileged_userns=0`. Fehlt es, bricht
   `build.sh` ab; seriell baut es dann nur mit `--force` oder `WORKERS=1`.
-- `build.sh` prüft das alles vorab und nennt fehlende Teile auf einmal.
+- `build.sh` prüft vorab die eigenen Werkzeuge, die Schlüssel und den
+  Parallelbetrieb und nennt alles Fehlende auf einmal. Die Abhängigkeiten von
+  Gluon und OpenWrt prüft es nicht.
 
 ## Bekannte Grenze: erster Bau eines Targets
 

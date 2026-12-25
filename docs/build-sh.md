@@ -39,7 +39,7 @@ stammen zum Teil noch aus der Single-Domain-Zeit (86 Bauzeilen).
 | `--resume-if-unchanged` | übrig gebliebenen Lauf fortsetzen, wenn seine Eingaben (Fingerabdruck, 5) gleich sind, sonst verwerfen und neu anfangen; ohne Rest einfach starten. So startet `scripts/bau`. |
 | `--force` | seriell bauen, obwohl `WORKERS` > 1 gewollt war und der Parallelbetrieb nicht geht (siehe 7.7, 7.9); ohne → Abbruch am Anfang |
 | `--detach` | abgekoppelt in einer tmux-Sitzung laufen und gleich verbinden, siehe unten |
-| *(keins von beiden)* | liegt noch ein `images/running` herum → Abbruch mit Hinweis |
+| *(ohne `--resume`, `--restart`, `--resume-if-unchanged`)* | liegt noch ein `images/running` herum → Abbruch mit Hinweis |
 | `--worker=<target>` | intern, startet sich build.sh im Parallelbetrieb selbst; nicht von Hand |
 
 - `--resume` und `--restart` zusammen → Abbruch.
@@ -50,9 +50,8 @@ stammen zum Teil noch aus der Single-Domain-Zeit (86 Bauzeilen).
   entstehen `gluon/`, `images/`, `assembled/` und die Metriken; aus diesem
   Repo kommen nur `build.sh`, `esign`, `scripts/` und `tests/`. Fehlen
   `templates/` oder `patches/` im aktuellen Verzeichnis → Abbruch.
-- **Ein Aufruf für alles: `scripts/bau`** (siehe unten). Wer build.sh von
-  Hand startet: Ein Lauf dauert Stunden und darf nicht an der SSH-Sitzung
-  hängen, wenn die Verbindung unsicher ist. Dafür gibt es `--detach`: build.sh startet sich in einer tmux-Sitzung
+- Ein Lauf dauert Stunden und darf nicht an der SSH-Sitzung hängen, wenn die
+  Verbindung unsicher ist. Dafür gibt es `--detach`: build.sh startet sich in einer tmux-Sitzung
   `build-<verzeichnis>` neu (ohne tmux in screen, ohne beides per `setsid`
   mit Ausgabe in `detached.log`) und verbindet sofort. Lösen mit Strg-b d,
   wieder verbinden mit `tmux attach -t build-<verzeichnis>`. Nach dem Ende
@@ -72,6 +71,16 @@ stammen zum Teil noch aus der Single-Domain-Zeit (86 Bauzeilen).
 - build.sh liest nie von der Tastatur (stdin ist `/dev/null`): Ein Werkzeug,
   das doch etwas fragen will, scheitert sofort, statt den Lauf anzuhalten.
 
+Beispiele:
+
+| Zweck | Aufruf |
+|---|---|
+| Volllauf stable | `../ParallelBuildsystem/build.sh build.conf targets.conf domains.conf` |
+| eigene Auswahl (Test, Turnaround) | `../ParallelBuildsystem/build.sh build.conf targets.conf domains-test.local.conf` |
+| nur ein Target | `../ParallelBuildsystem/build.sh build.conf targets.conf domains.conf ramips-mt7621` |
+| nach Abbruch weiter | `../ParallelBuildsystem/build.sh build.conf targets.conf domains.conf --resume` |
+| alten Rest wegwerfen | `../ParallelBuildsystem/build.sh build.conf targets.conf domains.conf --restart` |
+
 ### scripts/bau
 
 ```
@@ -79,7 +88,10 @@ stammen zum Teil noch aus der Single-Domain-Zeit (86 Bauzeilen).
 <buildsystem>/scripts/bau sackgasse [--ohne-pull]
 ```
 
-Startet einen Lauf mit einem Aufruf, im Vordergrund des eigenen Fensters
+`scripts/bau` startet die Läufe von Neanderfunk und ist auf dessen
+Verzeichnisse zugeschnitten. Andere Communities rufen `build.sh` direkt auf.
+
+Es startet einen Lauf mit einem Aufruf, im Vordergrund des eigenen Fensters
 (Strg-C bricht genau diesen Lauf ab):
 
 1. Läuft im Baum schon ein Bau (`build.sh` mit diesem Arbeitsverzeichnis,
@@ -95,7 +107,7 @@ Startet einen Lauf mit einem Aufruf, im Vordergrund des eigenen Fensters
    `build.sh --resume-if-unchanged` (mit `--neu`: `--restart`).
 
 `broken` und `stable` bauen den Multidomain-Baum mit `domains-multi-bro.conf`
-bzw. `domains-multi.conf`, `sackgasse` den 2021.x-Baum mit
+bzw. `domains-multi.conf`, `sackgasse` den Baum für Altgeräte (Gluon 2021.x) mit
 `scripts/build-local.sh --alle` (SBRANCH `<JJMMTTHH>sg`, oder `SBRANCH=`
 davor). `<linie>` wählt den Multidomain-Baum, `2025.1` (Vorgabe) oder
 `2026.1`; steht er nicht auf dem Zweig `v<linie>.x`, bricht bau ab.
@@ -103,16 +115,6 @@ davor). `<linie>` wählt den Multidomain-Baum, `2025.1` (Vorgabe) oder
 für einen Probebau mit wenigen Targets. Test: `tests/bau.sh`. Die Verzeichnisse stehen im Skript (`BAU_MULTI_DIR`,
 `BAU_SACKGASSE_DIR`). Welche Pins der Lauf baut, steht gleich nach dem Start
 in `images/running/buildinfo/herkunft.txt` (6).
-
-Beispiele:
-
-| Zweck | Aufruf |
-|---|---|
-| Volllauf stable | `../ParallelBuildsystem/build.sh build.conf targets.conf domains.conf` |
-| eigene Auswahl (Test, Turnaround) | `../ParallelBuildsystem/build.sh build.conf targets.conf domains-test.local.conf` |
-| nur ein Target | `../ParallelBuildsystem/build.sh build.conf targets.conf domains.conf ramips-mt7621` |
-| nach Abbruch weiter | `../ParallelBuildsystem/build.sh build.conf targets.conf domains.conf --resume` |
-| alten Rest wegwerfen | `../ParallelBuildsystem/build.sh build.conf targets.conf domains.conf --restart` |
 
 ---
 
@@ -147,7 +149,7 @@ Später Geladenes gewinnt.
 | `GLUON_SITE_VERSION` | Datum | Versionsstempel der site.conf |
 | `GLUONDEVICES` | leer | leer = alle Geräte, sonst Liste |
 | `GLUON_COMMIT` | leer | leer = Kopf des Gluon-Zweigs aus der sites-Datei; gesetzt = genau dieser Commit (muss auf dem Zweig liegen, sonst Abbruch), wirkt nur mit `GITRESET=true` (der golden tree setzt es immer), geht in den Fingerabdruck und in `build-info.txt` ein |
-| `SIGNKEY_FILE` | `untrustworthy-buildbot-signkey.priv` | Schlüssel unter `buildkeys/` |
+| `SIGNKEY_FILE` | `untrustworthy-buildbot-signkey.priv` | Schlüssel unter `buildkeys/`, mit dem der Build das Manifest signiert. **Achtung:** Sein Inhalt steht im Baulog, das neben den Images liegt (`site/build.log.gz`). Bei Neanderfunk ist dieser Schlüssel absichtlich öffentlich. Wer einen geheimen einträgt, darf die Logs nicht veröffentlichen |
 | `APK_PUBKEY_FILE` | leer | ab OpenWrt 25.12: öffentlicher Teil des Schlüssels für die apk-Paketfeeds, unter `buildkeys/` (3.5) |
 | `APK_SIGNKEY_FILE` | leer | dazu der private Teil, absoluter Pfad auf dem Build-Host, gehört in `build.local.conf` (3.5) |
 | `GLUON_REPO` | Gluon auf GitHub | Quelle für den ersten Klon von `gluon/`, etwa ein lokaler Spiegel; auch aus der Umgebung |
@@ -158,7 +160,7 @@ Später Geladenes gewinnt.
 | `WORKERS_AUTO_START` | `3` | Startwert für `auto` ohne Empfehlung |
 | `GOLDEN_COMPILE` | `true` | Parallelbetrieb: `true` = golden tree mit der ersten Domain seriell durchbauen; `false` = Baum je Target, golden tree nur vorbereiten, jeder Worker baut sein Target über alle Domains (7.3) |
 | `METRICS` | `true` | Collector sampelt Last, Empfehlung für den nächsten Lauf |
-| `SPACE_CHECK` | `true` | Platzschätzung vor dem Lauf mit Rückfall |
+| `SPACE_CHECK` | `true` | Platzschätzung vor dem Lauf: wird es knapp, weniger Worker, unter zwei Abbruch (7.7) |
 | `SPACE_UNIT_MB` | `250` | je Domain × Target |
 | `SPACE_TARGET_MB` | `50` | je Target einmal (opkg-Feeds) |
 | `SPACE_WORKER_BASE_MB` | `3000` | je Worker, upperdir erste Domain |
@@ -192,6 +194,7 @@ Später Geladenes gewinnt.
   `#`-Zeilen und Leerzeilen werden übersprungen.
   - Feld 1 `RELBRANCH` (stable/broken → Autoupdater-Branch, Manifest)
   - Feld 2 `GLUONBRANCH`, Feld 3 `TEMPLATE_NAME`, Feld 4 `SITE_CODE`, …
+    Alle Felder mit Platzhalter und Beispiel: [`sites-datei.md`](sites-datei.md)
   - Die Domainauswahl (`DOMAINS_INCLUDE`/`EXCLUDE`) greift über Feld 3. Wo
     mehrere Zeilen dieselbe Vorlage nutzen (Multidomain: ffnef-multi und
     ffnef-multi-key, beide `multidomain`), wählt sie beide zusammen.
@@ -206,7 +209,17 @@ Später Geladenes gewinnt.
 OpenWrt 25.12 signiert die Paketindizes (`packages.adb`) mit
 `openwrt/private-key.pem` und legt `openwrt/public-key.pem` als
 `/etc/apk/keys/public-key.pem` in jedes Image. Fehlt das Paar, erzeugt der Bau
-still ein eigenes, das nirgends gesichert ist. Mit einem verwalteten Paar:
+still ein eigenes, das nirgends gesichert ist.
+
+Betroffen sind nur die Paketfeeds (`apk add` auf dem Knoten), nicht Autoupdater
+und Manifest-Signaturen. Kommen Images und Feed aus Builds mit verschiedenen
+Paaren, lehnt `apk` den Feed ab (`UNTRUSTED signature`). Die bisherigen
+`key-build*` haben ein anderes Format und ersetzen das Paar nicht.
+
+**Ohne `build.sh`** genügt es, beide Dateien nach `make update` und vor dem Build
+als `private-key.pem` und `public-key.pem` nach `openwrt/` zu kopieren.
+
+**Mit `build.sh`:**
 
 - **Öffentlicher Teil** im Konfigurationsrepo unter `buildkeys/`,
   `APK_PUBKEY_FILE` in `build.conf` nennt den Dateinamen.
@@ -268,7 +281,8 @@ openssl pkey -in privat.pem -pubout -out oeffentlich.pem
    Release-Name darf noch nicht vergeben sein, siehe 3.2
    `RELEASE_CHECK_URL`), Targets auflösen
 6. `prepare_run_state` – neuer Lauf / `--resume` / `--restart`
-7. `space_check` – reicht der Platz? sonst weniger Worker oder seriell
+7. `space_check` – reicht der Platz? Sonst weniger Worker, unter zwei Abbruch
+   (seriell nur mit `--force`, 7.7)
 8. `generate_all_site_configs` – je Domain `assembled/<template>/<code>/`
    aus dem Template, Platzhalter ersetzt (**räumt `assembled/` jedes Mal**)
 9. `write_run_origin soll` – `images/running/buildinfo/herkunft.txt` mit den
@@ -798,13 +812,9 @@ build.sh (Hauptprozess, eigene UID)
 - Das gilt nur, wenn mehr als ein Worker gewollt war (`WORKERS` > 1, auch
   aus `WORKERS=auto`). `WORKERS=1` ist gewollt seriell und braucht kein
   `--force`.
-- Bis 16.10.2026 lief der Lauf hier ohne Abbruch seriell weiter. Auf
-  Unser Bauhost sperrte nach einem Reboot AppArmor die User-Namespaces wieder
-  (der Schalter stand nur zur Laufzeit auf 0), und ein Volllauf mit 86
-  Domains fiel erst nach 9 h als seriell auf.
 - Die Einrichtung einmal als root, der Build-User selbst braucht keine Rechte.
-- Unser Bauhost: overlay-Modul war anfangs nicht geladen, jetzt über
-  `modules-load.d` dauerhaft. Der AppArmor-Schalter steht seit 16.10.2026 in
+- Beides dauerhaft einrichten, sonst ist es nach dem nächsten Reboot weg: das
+  overlay-Modul über `modules-load.d`, den AppArmor-Schalter in
   `/etc/sysctl.d/99-…` (die `99-` schlägt Ubuntus `10-apparmor.conf`).
 
 ### 7.9a Weitere Sites eines Targets: Paketausgabe behalten
@@ -1244,7 +1254,7 @@ Pull nach Lauf 6 gestartet.
 - Abschluss aller Domains erst am Ende des Parallellaufs – die Site-Verzeichnisse
   (Manifest, `build.log.gz`) erscheinen spät, die Target-Logs aber schon früher.
 - Laufzeit-Abschätzung 8.6 beruht auf dem gemessenen Faktor F mit 6 Targets;
-  der Volllauf `26091920sta` (22 Targets) liegt in
+  der Volllauf `26091920sta` (20 Targets) liegt in
   `docs/parallel-builds/data/release-26091920sta/`.
 
 ## Release-Name nur einmal (seit 18.11.2026)
