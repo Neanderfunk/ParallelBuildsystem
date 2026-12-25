@@ -14,6 +14,47 @@ Im Einsatz bei Freifunk im Neanderland (Neanderfunk) für Gluon v2025.1.x.
 - [`docs/sites-datei.md`](docs/sites-datei.md): die 33 Felder der Sites-Datei
 - [`docs/parallel-builds/`](docs/parallel-builds/): Messbericht (englisch)
 
+## Erster Bau
+
+Zum Prüfen, ob der eigene Rechner taugt: ein Target aus der Konfiguration von
+Neanderfunk, unverändert.
+
+1. Abhängigkeiten installieren, siehe [Voraussetzungen](#voraussetzungen).
+2. Beide Repos nebeneinander holen:
+
+   ```
+   git clone https://github.com/Neanderfunk/ParallelBuildsystem
+   git clone -b v2025.1.x https://github.com/Neanderfunk/FirmwareConfigs
+   cd FirmwareConfigs
+   ```
+
+3. Ein Target bauen, hier `x86-64`:
+
+   ```
+   ../ParallelBuildsystem/build.sh --detach build.conf targets.conf domains-multi-bro.conf x86-64
+   ```
+
+   Den Gluon-Baum (`gluon/`) legt `build.sh` dabei selbst an. Es entstehen
+   zwei Varianten: `ffnef-multi` und `ffnef-multi-key` (mit den SSH-Schlüsseln
+   von Neanderfunk).
+
+4. Die fertigen Images liegen unter
+   `images/images-<epoch>/multidomain/<variante>/`, dort in `sysupgrade/` und
+   `factory/`.
+
+| Gemessen von frischen Klonen | |
+|---|---|
+| Dauer | 51 min, davon 13 min Vorbereitung |
+| Platz | 25 GB, fast alles im Gluon-Baum; 30 GB frei halten |
+| Rechner | 32 Threads, 32 GB RAM, gebaut mit `MAKE_J_VAL=16` |
+
+Jedes weitere Target braucht zusätzlich Platz und Zeit. Bricht der Lauf ab,
+denselben Befehl mit `--resume` wiederholen.
+
+Die Images gehören zum Netz von Neanderfunk und tragen dessen Schlüssel. Für
+eigene Firmware braucht es ein eigenes Konfigurationsverzeichnis, siehe die
+nächsten Abschnitte und [`docs/sites-datei.md`](docs/sites-datei.md).
+
 ## Aufbau: Buildsystem und Konfiguration getrennt
 
 Dieses Repo enthält nur das Buildsystem. Was eine Community ausmacht, liegt

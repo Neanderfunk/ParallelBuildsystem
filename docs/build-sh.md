@@ -304,6 +304,10 @@ openssl pkey -in privat.pem -pubout -out oeffentlich.pem
     die nicht öffentlich sind. Herkunft und Fingerabdruck des golden tree
     berücksichtigen sie.
 - `make update` – OpenWrt und Feeds holen und patchen
+- nur auf einem frischen Baum: Host-Werkzeuge von OpenWrt vorab mit `make -j`
+  bauen (`build_host_tools`). Gluons `make config` braucht sie und baute sie
+  sonst im nächsten Schritt auf einem Kern (gemessen: 29 min statt 7). Scheitert der
+  Schritt, folgt eine Warnung, und es geht auf einem Kern weiter
 - `MAKECLEAN`: `make clean GLUON_TARGET=…` für jedes Target
   (löscht `build_dir/target-*`, `staging_dir/target-*`, `bin/`; Toolchain bleibt)
 - `prepare.sh post-update` – Patches auf openwrt/ und Gluon-Pakete: prüft,

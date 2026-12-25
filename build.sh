@@ -2138,6 +2138,41 @@ net_retry ()
 }
 
 
+# Uebersetzt auf einem frischen Gluon-Baum die Host-Werkzeuge vorab, parallel.
+#
+# Gluons "make config" braucht ein eigenes Lua und baut dafuer beim ersten Mal
+# alle Host-Werkzeuge von OpenWrt (openwrt/tools, darunter cmake). config
+# laeuft als Teil von "make clean" und "make download", und beide ruft
+# build.sh ohne -j auf: am 25.12.2026 dauerte das 29 min auf einem Kern, der
+# Bau des Targets danach 32 min.
+#
+# Gibt es das Lua schon, ist nichts zu tun. Scheitert der Schritt, geht es
+# ohne ihn weiter: der naechste make-Aufruf holt den Rest auf einem Kern nach,
+# und ein echter Fehler steht dort allein im Log.
+build_host_tools ()
+{
+  local ARGS="$1"
+  local HOST_LUA="openwrt/staging_dir/hostpkg/bin/lua"
+
+  if [ -x "$HOST_LUA" ]; then
+    return 0
+  fi
+
+  local -i JOB_COUNT="$MAKE_J_VAL"
+  if (( JOB_COUNT == 0 )); then
+    JOB_COUNT=$(( $(getconf _NPROCESSORS_ONLN) * MAKE_J_FACTOR ))
+  fi
+
+  local MAKE_CMD
+  printf -v MAKE_CMD "make %q -j %s --output-sync=recurse  %s"  "$HOST_LUA"  "$JOB_COUNT"  "$ARGS"
+
+  echo "Baue die Host-Werkzeuge vorab (frischer Gluon-Baum) ..."
+  echo "$MAKE_CMD"
+  net_retry "Host-Werkzeuge" "$MAKE_CMD" \
+    || echo "Warnung: Die Host-Werkzeuge liessen sich nicht parallel bauen, der naechste Schritt holt sie auf einem Kern nach."
+}
+
+
 # Holt vorab alle Quellen, die der Bau braucht, mit Wiederholung.
 #
 # Warum vorweg: ohne das werden Quellen erst waehrend des Bauens geholt. Ein
@@ -2296,6 +2331,8 @@ prepare_gluon_tree ()
     if [ -z "$KNOWN_TARGETS" ]; then
       echo "Warnung: \"make list-targets\" lieferte nichts, raeume jetzt jedes Target auf."
     fi
+    # "make clean" zieht config nach sich, siehe build_host_tools.
+    build_host_tools "$ARGS"
     for (( target_index=0; target_index < ${#TARGETS[@]}; target_index += 1 )); do
       TARGET="${TARGETS[target_index]}"
       if [ -n "$KNOWN_TARGETS" ] && ! printf '%s\n' "$KNOWN_TARGETS" | grep -qxF -- "$TARGET"; then
@@ -2333,6 +2370,10 @@ prepare_gluon_tree ()
   fi
 
   check_targets_known "$ARGS"
+
+  # Ohne MAKECLEAN braucht erst der Download das Lua, bei GOLDEN_COMPILE=false
+  # sogar jeder Worker fuer sich. Sonst ist es hier schon da.
+  build_host_tools "$ARGS"
 
   # Erst jetzt, denn die post-update-Patches aendern Paketdefinitionen im
   # OpenWrt-Baum - vorher gezogen waeren es teils die falschen Quellen.
