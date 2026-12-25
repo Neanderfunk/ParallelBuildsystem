@@ -266,8 +266,8 @@ ohne sie. Test: `tests/erzeugte-vorlagen.sh`
 3. `preflight_check` – **alle** Mängel auf einmal, in zwei Sorten:
    - **für den Bau nötig → Abbruch:** git make patch sed grep awk find xargs
      cp rsync sort tee date stat mktemp gzip sha256sum getconf sync df tail
-     getent timeout, `/usr/bin/ecdsasign` (Paket ecdsautils),
-     Signaturschlüssel lesbar
+     getent timeout paste, `/usr/bin/ecdsasign` (Paket ecdsautils),
+     Signaturschlüssel lesbar, erzeugte Vorlagen aktuell
    - **Parallelbetrieb** (unshare, setsid, flock, bash ≥ 5.1, **Selbsttest**
      mit echtem rootless Overlay-Mount, siehe 7.9) fehlt bei `WORKERS` ≥ 2 →
      Abbruch; seriell mit einem Worker und der konfigurierten `BUILD_ORDER`
