@@ -72,4 +72,12 @@ for REL in ${OVL_SHARE:-}; do
   fi
 done
 
+# In diesem Namespace gibt es nur die eigene UID. Ein chown auf eine andere
+# lehnt der Kernel mit EINVAL ab, nicht mit EPERM wie sonst ohne root. fakeroot
+# uebergeht nur EPERM, der Fehler kaeme also durch: apk (ab OpenWrt 25.12)
+# bricht damit package/install ab ("failed to preserve ...: owner"). Mit dieser
+# Variablen versucht fakeroot das echte chown gar nicht erst und merkt sich nur
+# den Eigentuemer. Das Ergebnis ist dasselbe wie ausserhalb des Namespace.
+export FAKEROOTDONTTRYCHOWN=1
+
 exec unshare -U --map-user="$ZIEL_UID" --map-group="$ZIEL_GID" -- "$@"

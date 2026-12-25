@@ -653,6 +653,13 @@ build.sh (Hauptprozess, eigene UID)
 - **Originalpfad**: OpenWrt schreibt absolute Pfade in `.prepared<hash>`;
   unter anderem Pfad würde alles neu gebaut.
 - **eigene UID**: OpenWrt verweigert Builds als root.
+- **chown unter fakeroot** (`FAKEROOTDONTTRYCHOWN=1`, seit 25.12.2026): Im
+  Namespace gibt es nur die eigene UID, ein chown auf eine andere scheitert mit
+  `EINVAL` statt `EPERM`. fakeroot übergeht nur `EPERM`. Ab OpenWrt 25.12 brach
+  deshalb `package/install` auf jedem Target ab („failed to preserve …: owner“,
+  Error 99), denn apk setzt den Eigentümer jeder Datei. Mit der Variablen lässt
+  fakeroot das echte chown weg und merkt sich den Eigentümer nur, das Ergebnis
+  ist dasselbe wie im seriellen Lauf. Test: `tests/ovl-enter.sh`.
 - **userxattr**: Whiteouts ohne root in `user.*`-Attributen (Kernel ≥ 5.11).
 - **Kernel-overlayfs, nicht fuse-overlayfs**: OpenWrt macht `rm -rf` und direkt
   danach `cp` an denselben Ort, fuse-overlayfs scheitert dort mit „File exists“.

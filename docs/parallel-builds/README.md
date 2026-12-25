@@ -558,6 +558,13 @@ harder, because all targets build into the same tree.
 - **A killed overlay leaves `work/work` with mode 000.** `rm -rf` needs a
   `chmod -R u+rwx` first. `build.sh` does this itself when the target starts
   again.
+- **fakeroot fails on chown inside the user namespace.** Only the worker's
+  own UID is mapped there, so chown to any other UID returns `EINVAL`, not
+  `EPERM`. fakeroot ignores only `EPERM`. Since OpenWrt 25.12, apk sets the
+  owner of every file, and `package/install` fails on every target with
+  "failed to preserve ...: owner". `scripts/ovl-enter.sh` therefore exports
+  `FAKEROOTDONTTRYCHOWN=1`: fakeroot skips the real chown and only records the
+  owner. Builds with opkg were not affected.
 - **Docker built ~10 % faster than the host** in a local comparison: 268 s
   against 339 s per run, 77 s against 86 s per domain. We suspect the
   different host tool versions (Debian Bookworm in the container, Ubuntu on
