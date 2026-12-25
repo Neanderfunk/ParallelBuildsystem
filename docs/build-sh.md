@@ -75,7 +75,8 @@ stammen zum Teil noch aus der Single-Domain-Zeit (86 Bauzeilen).
 ### scripts/bau
 
 ```
-<buildsystem>/scripts/bau broken|stable|sackgasse [--ohne-pull] [--neu]
+<buildsystem>/scripts/bau broken|stable [<linie>] [--targets <datei>] [--ohne-pull] [--neu]
+<buildsystem>/scripts/bau sackgasse [--ohne-pull]
 ```
 
 Startet einen Lauf mit einem Aufruf, im Vordergrund des eigenen Fensters
@@ -96,7 +97,10 @@ Startet einen Lauf mit einem Aufruf, im Vordergrund des eigenen Fensters
 `broken` und `stable` bauen den Multidomain-Baum mit `domains-multi-bro.conf`
 bzw. `domains-multi.conf`, `sackgasse` den 2021.x-Baum mit
 `scripts/build-local.sh --alle` (SBRANCH `<JJMMTTHH>sg`, oder `SBRANCH=`
-davor). Die Verzeichnisse stehen im Skript (`BAU_MULTI_DIR`,
+davor). `<linie>` wählt den Multidomain-Baum, `2025.1` (Vorgabe) oder
+`2026.1`; steht er nicht auf dem Zweig `v<linie>.x`, bricht bau ab.
+`--targets` nimmt eine andere Auswahl aus dem Konfigurations-Checkout, etwa
+für einen Probebau mit wenigen Targets. Test: `tests/bau.sh`. Die Verzeichnisse stehen im Skript (`BAU_MULTI_DIR`,
 `BAU_SACKGASSE_DIR`). Welche Pins der Lauf baut, steht gleich nach dem Start
 in `images/running/buildinfo/herkunft.txt` (6).
 

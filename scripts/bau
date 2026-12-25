@@ -4,10 +4,13 @@
 # bauen. Im Vordergrund dieses Fensters, ohne tmux; Strg-C bricht genau
 # diesen Lauf ab und keinen anderen.
 #
-#   scripts/bau broken      Multidomain v2025.1.x, Branch broken, <JJMMTTHH>bro
-#   scripts/bau stable      Multidomain v2025.1.x, Branch stable, <JJMMTTHH>sta
-#   scripts/bau sackgasse   Sackgasse 2021.x, alle aktiven Domains, <JJMMTTHH>sg
+#   scripts/bau broken          Multidomain v2025.1.x, Branch broken, <JJMMTTHH>bro
+#   scripts/bau stable          Multidomain v2025.1.x, Branch stable, <JJMMTTHH>sta
+#   scripts/bau broken 2026.1   dasselbe aus dem Baum fuer v2026.1.x (auch stable)
+#   scripts/bau sackgasse       Sackgasse 2021.x, alle aktiven Domains, <JJMMTTHH>sg
 #
+#   --targets <datei>  Multidomain: andere Target-Auswahl aus dem
+#                 Konfigurations-Checkout statt targets.conf (Probebau)
 #   --ohne-pull   den Stand nicht holen (etwa um einen abgebrochenen Lauf
 #                 unveraendert fortzusetzen)
 #   --neu         Multidomain: einen liegengebliebenen Lauf auch dann
@@ -22,6 +25,7 @@
 #      Buildsystem, danach Vergleich mit dem Stand auf dem Server
 #      (git ls-remote). Am 27.11.2026 kam ein Pull nur bis zu einem Commit vom
 #      Vortag, und der Lauf baute eine Stunde lang den alten Feed-Pin.
+#      Der Multidomain-Baum muss auf dem Zweig seiner Linie stehen.
 #   4. Multidomain: build.sh --resume-if-unchanged. Ein liegengebliebener Lauf
 #      wird fortgesetzt, wenn sich an den Eingaben nichts geaendert hat, sonst
 #      verworfen und neu begonnen. Sackgasse: scripts/build-local.sh --alle.
@@ -30,7 +34,7 @@
 # unter running/buildinfo/herkunft.txt (Multidomain).
 #
 # Verzeichnisse, fuer Tests ueberschreibbar:
-#   BAU_MULTI_DIR      (/home/build/firmware2025.1.x-multi)
+#   BAU_MULTI_DIR      (/home/build/firmware<linie>.x-multi, Vorgabe 2025.1)
 #   BAU_SACKGASSE_DIR  (/home/build/sackgasse2021.x)
 # ---------------------------------------------------------------------------
 set -u
@@ -39,30 +43,43 @@ set -u
 # Pull das Buildsystem - und damit diese Datei - aendern kann.
 main ()
 {
-  local ART="" PULL=true NEU=false ARG
-  for ARG in "$@"; do
+  local ART="" LINIE="" TARGETS="" PULL=true NEU=false ARG
+  while [ $# -gt 0 ]; do
+    ARG="$1"; shift
     case "$ARG" in
       broken|stable|sackgasse) [ -z "$ART" ] || fehler "Nur eine Art angeben (broken, stable oder sackgasse)."; ART="$ARG" ;;
+      20[0-9][0-9].[0-9]) [ -z "$LINIE" ] || fehler "Nur eine Linie angeben."; LINIE="$ARG" ;;
+      --targets)   [ $# -gt 0 ] || fehler "--targets braucht einen Dateinamen."; TARGETS="$1"; shift ;;
       --ohne-pull) PULL=false ;;
       --neu)       NEU=true ;;
       -h|--help)   hilfe; exit 0 ;;
-      *)           fehler "Unbekanntes Argument \"$ARG\". Aufruf: bau broken|stable|sackgasse [--ohne-pull] [--neu]" ;;
+      *)           fehler "Unbekanntes Argument \"$ARG\". Aufruf: bau broken|stable|sackgasse [2025.1|2026.1] [--targets <datei>] [--ohne-pull] [--neu]" ;;
     esac
   done
   [ -n "$ART" ] || { hilfe; exit 1; }
+  if [ "$ART" = sackgasse ]; then
+    [ -z "$LINIE$TARGETS" ] || fehler "Linie und --targets gibt es nur fuer broken und stable."
+  fi
+  LINIE="${LINIE:-2025.1}"
 
   local BUILDSYS_DIR
   BUILDSYS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
   local DIR PROZESS DOMAINS=""
   case "$ART" in
-    broken)    DIR="${BAU_MULTI_DIR:-/home/build/firmware2025.1.x-multi}"; DOMAINS=domains-multi-bro.conf; PROZESS=build.sh ;;
-    stable)    DIR="${BAU_MULTI_DIR:-/home/build/firmware2025.1.x-multi}"; DOMAINS=domains-multi.conf;     PROZESS=build.sh ;;
+    broken)    DIR="${BAU_MULTI_DIR:-/home/build/firmware$LINIE.x-multi}"; DOMAINS=domains-multi-bro.conf; PROZESS=build.sh ;;
+    stable)    DIR="${BAU_MULTI_DIR:-/home/build/firmware$LINIE.x-multi}"; DOMAINS=domains-multi.conf;     PROZESS=build.sh ;;
     sackgasse) DIR="${BAU_SACKGASSE_DIR:-/home/build/sackgasse2021.x}";                                PROZESS=build-local.sh ;;
   esac
 
   [ -d "$DIR/.git" ] || fehler "$DIR ist kein Git-Checkout."
   [ -O "$DIR/.git" ] || fehler "$DIR gehoert $(stat -c %U "$DIR/.git"), nicht $(id -un). Als $(stat -c %U "$DIR/.git") starten."
+
+  if [ "$ART" != sackgasse ]; then
+    local ZWEIG
+    ZWEIG="$(git -C "$DIR" symbolic-ref --short -q HEAD)"
+    [ "$ZWEIG" = "v$LINIE.x" ] || fehler "$DIR steht auf \"${ZWEIG:-keinem Zweig}\", erwartet ist v$LINIE.x."
+  fi
 
   # 1. Laeuft hier schon etwas?
   local LAUFEND
@@ -120,11 +137,13 @@ main ()
     exec sg docker -c "SBRANCH=$SB RELBRANCH=sackgasse scripts/build-local.sh --alle 2>&1 | tee build-alle.log"
   fi
 
+  TARGETS="${TARGETS:-targets.conf}"
+  [ -f "$TARGETS" ] || fehler "$DIR/$TARGETS gibt es nicht."
   local MODUS=--resume-if-unchanged
   [ "$NEU" = true ] && MODUS=--restart
-  echo "Start: $BUILDSYS_DIR/build.sh $MODUS build.conf targets.conf $DOMAINS"
+  echo "Start: $BUILDSYS_DIR/build.sh $MODUS build.conf $TARGETS $DOMAINS"
   echo
-  exec "$BUILDSYS_DIR/build.sh" "$MODUS" build.conf targets.conf "$DOMAINS"
+  exec "$BUILDSYS_DIR/build.sh" "$MODUS" build.conf "$TARGETS" "$DOMAINS"
 }
 
 hilfe ()
