@@ -16,7 +16,7 @@ BUILD_SH="${1:-$HIER/../build.sh}"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 
-for FN in fingerprint_patchrepos_local build_fingerprint fingerprint_details \
+for FN in fingerprint_patchrepos_local fingerprint_apk_key build_fingerprint fingerprint_details \
           explain_fingerprint_change report_kernel_versions write_build_info \
           check_gluon_pin; do
   sed -n "/^$FN ()\$/,/^}\$/p" "$BUILD_SH" > "$T/fn"

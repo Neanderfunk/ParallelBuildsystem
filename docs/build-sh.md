@@ -144,6 +144,8 @@ Später Geladenes gewinnt.
 | `GLUONDEVICES` | leer | leer = alle Geräte, sonst Liste |
 | `GLUON_COMMIT` | leer | leer = Kopf des Gluon-Zweigs aus der sites-Datei; gesetzt = genau dieser Commit (muss auf dem Zweig liegen, sonst Abbruch), wirkt nur mit `GITRESET=true` (der golden tree setzt es immer), geht in den Fingerabdruck und in `build-info.txt` ein |
 | `SIGNKEY_FILE` | `untrustworthy-buildbot-signkey.priv` | Schlüssel unter `buildkeys/` |
+| `APK_PUBKEY_FILE` | leer | ab OpenWrt 25.12: öffentlicher Teil des Schlüssels für die apk-Paketfeeds, unter `buildkeys/` (3.5) |
+| `APK_SIGNKEY_FILE` | leer | dazu der private Teil, absoluter Pfad auf dem Build-Host, gehört in `build.local.conf` (3.5) |
 | `GLUON_REPO` | Gluon auf GitHub | Quelle für den ersten Klon von `gluon/`, etwa ein lokaler Spiegel; auch aus der Umgebung |
 | `BUILD_ORDER` | `domain` | seriell: `domain` (alle Targets einer Domain) oder `target` (alle Domains eines Targets) |
 | `BUILD_TIMES_FILE` | `build-times.csv` | CSV je Bauschritt, wird angehängt |
@@ -194,6 +196,37 @@ Später Geladenes gewinnt.
   von einem Generator erzeugt) oder eine Symlink-Kette, die in
   `templates/common/` endet. Platzhalter wie `SITECODE`, `KEYFILESSH` ersetzt
   build.sh.
+
+### 3.5 Schlüssel für die apk-Paketfeeds (ab OpenWrt 25.12)
+
+OpenWrt 25.12 signiert die Paketindizes (`packages.adb`) mit
+`openwrt/private-key.pem` und legt `openwrt/public-key.pem` als
+`/etc/apk/keys/public-key.pem` in jedes Image. Fehlt das Paar, erzeugt der Bau
+still ein eigenes, das nirgends gesichert ist. Mit einem verwalteten Paar:
+
+- **Öffentlicher Teil** im Konfigurationsrepo unter `buildkeys/`,
+  `APK_PUBKEY_FILE` in `build.conf` nennt den Dateinamen.
+- **Privater Teil** nur auf dem Build-Host, außerhalb jedes Checkouts, Rechte
+  600, `APK_SIGNKEY_FILE` in `build.local.conf` nennt den absoluten Pfad. Das
+  Original gehört verschlüsselt in einen Vault (etwa Ansible Vault). Wer ihn
+  hat, kann Pakete signieren, die Knoten installieren.
+
+Paar erzeugen (EC prime256v1, wie OpenWrt selbst):
+
+```
+( umask 077; openssl ecparam -name prime256v1 -genkey -noout -out privat.pem )
+openssl pkey -in privat.pem -pubout -out oeffentlich.pem
+```
+
+- Vor dem Lauf prüft build.sh, ob beide Teile da sind, zusammengehören und der
+  private nur für den Benutzer lesbar ist. Sonst bricht es ab.
+- Nach `make update` und vor dem Start der Worker liegt das Paar im
+  OpenWrt-Baum, alle Worker signieren also mit demselben.
+- Der öffentliche Teil geht in beide Fingerabdrücke ein: Ein Wechsel baut den
+  golden tree neu, `build-info.txt` und `herkunft.txt` nennen seinen Hash.
+- Ohne `APK_PUBKEY_FILE` baut es wie bisher, mit Warnung und einem Paar je
+  Baum. Ein OpenWrt mit opkg ignoriert beide Werte.
+- Test: `tests/apk-schluessel.sh`
 
 ---
 
@@ -272,7 +305,8 @@ Später Geladenes gewinnt.
   - `GLUON_IMAGEDIR=images/running/<template>/<code>`
   - `GLUON_PACKAGEDIR=images/running/packages`
   - `GLUON_AUTOUPDATER_BRANCH=<RELBRANCH>`, `BROKEN`, `GLUON_SITE_VERSION`, ggf. `GLUON_DEVICES`
-- opkg-Feeds nach `images/running/opkg-<gluon>/gluon-<sbranch>/<target>/`
+- Paketfeeds (opkg, ab OpenWrt 25.12 apk) nach
+  `images/running/opkg-<gluon>/gluon-<sbranch>/<target>/`
 - Log während des Schritts: `assembled/<template>/<code>/build-<target>.log`
 - nach Erfolg: Log **sofort gepackt** nach `…/site/build-<target>.log.gz`,
   dann Zustand `build` vermerkt, Bauzeit notiert
@@ -423,7 +457,7 @@ images/
     buildinfo/                      Collector live: <lauf>.metrics.csv, .io.csv, .io-top.csv, .collector.log
                                     herkunft.txt: Pins und Commits, gleich nach dem Start
     packages/                       Gluon-Pakete
-    opkg-<gluon>/gluon-<sbranch>/<target>/<sub>/    opkg-Feeds, etwa opkg-2025.1.x
+    opkg-<gluon>/gluon-<sbranch>/<target>/<sub>/    Paketfeeds, etwa opkg-2025.1.x (auch bei apk)
     <template>/<code>/
       sysupgrade/  factory/  other/ Images, Manifest
       site/                         Site-Konfig, build.sh, Konfigs,

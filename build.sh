@@ -259,6 +259,9 @@ print_origin ()
   else
     echo "Gluon-Pin:      keiner, Kopf von origin/${ALL_SITE_GLUON_BRANCHES[0]-?}"
   fi
+  if [ -n "${APK_PUBKEY_FILE:-}" ]; then
+    echo "apk-Schluessel: buildkeys/$APK_PUBKEY_FILE (sha256 $(sha256sum <"$SANDBOX_DIR/buildkeys/$APK_PUBKEY_FILE" | cut -c1-16))"
+  fi
   echo
   if [ "$MODE" = soll ]; then
     # Vor prepare stehen die Module noch auf dem alten Stand, ein Vergleich
@@ -674,6 +677,11 @@ set_config_defaults ()
   # genau dieser Commit (muss auf dem Zweig liegen), siehe gluon_target_ref.
   GLUON_COMMIT=""
   SIGNKEY_FILE="untrustworthy-buildbot-signkey.priv"
+  # Paketfeeds ab OpenWrt 25.12 (apk): fester Schluessel statt eines von
+  # OpenWrt erzeugten, siehe apk_key_install. Oeffentlicher Teil unter
+  # buildkeys/, privater als absoluter Pfad ausserhalb jedes Checkouts.
+  APK_PUBKEY_FILE=""
+  APK_SIGNKEY_FILE=""
 
   BUILD_ORDER="domain"
   BUILD_TIMES_FILE="$SANDBOX_DIR/build-times.csv"
@@ -820,6 +828,7 @@ golden_fingerprint ()
     # war vollstaendig). sed liest alles, es gibt kein SIGPIPE.
     echo "cc=$(gcc --version 2>/dev/null | sed -n 1p)"
     echo "libc=$(ldd --version 2>/dev/null | sed -n 1p)"
+    fingerprint_apk_key
     # Sortiert, damit die Reihenfolge im Dateisystem keine Rolle spielt.
     ( cd "$SANDBOX_DIR" \
         && find patches templates -type f "${AUSSCHLUSS[@]}" -print0 \
@@ -957,6 +966,94 @@ parallel_fallback ()
 #
 # Was OpenWrt selbst fuer den Bau braucht, prueft OpenWrt in prereq-build.mk
 # ohnehin, und zwar gleich beim ersten make - das wird hier nicht dupliziert.
+# --- apk-Schluessel ---------------------------------------------------------
+#
+# Ab OpenWrt 25.12 signiert der Bau die Paketindizes (packages.adb) mit
+# openwrt/private-key.pem und legt openwrt/public-key.pem als
+# /etc/apk/keys/public-key.pem in jedes Image. Fehlt das Paar, erzeugt OpenWrt
+# still ein neues: je frischem Baum eins, im Parallelbetrieb mit
+# GOLDEN_COMPILE=false sogar je Worker, und mit dem Overlay ist es wieder weg.
+#
+# Mit APK_PUBKEY_FILE (buildkeys/, oeffentlich, im Konfigurationsrepo) und
+# APK_SIGNKEY_FILE (absoluter Pfad auf dem Build-Host, gehoert in
+# build.local.conf) nimmt der Bau stattdessen ein verwaltetes Paar. Wer den
+# privaten Teil hat, kann Pakete signieren, die Knoten installieren. Er
+# gehoert deshalb in einen Vault und auf dem Build-Host in eine Datei, die nur
+# der Baubenutzer lesen kann, nie in ein Repo, ein Log oder nach images/.
+
+# Gibt den ersten Mangel am konfigurierten Paar aus, sonst nichts.
+apk_key_problem ()
+{
+  if [ -z "$APK_PUBKEY_FILE" ]; then
+    [ -z "$APK_SIGNKEY_FILE" ] \
+      || echo "APK_PUBKEY_FILE (gesetzt ist nur APK_SIGNKEY_FILE)"
+    return 0
+  fi
+  local PUB="$SANDBOX_DIR/buildkeys/$APK_PUBKEY_FILE"
+  if ! command -v openssl >/dev/null 2>&1; then
+    echo "openssl (prueft den apk-Schluessel)"
+  elif [ ! -r "$PUB" ]; then
+    echo "oeffentlicher apk-Schluessel buildkeys/$APK_PUBKEY_FILE (APK_PUBKEY_FILE)"
+  elif [ -z "$APK_SIGNKEY_FILE" ]; then
+    echo "APK_SIGNKEY_FILE in build.local.conf: Pfad des privaten apk-Schluessels zu buildkeys/$APK_PUBKEY_FILE"
+  elif [ "${APK_SIGNKEY_FILE#/}" = "$APK_SIGNKEY_FILE" ]; then
+    echo "absoluter Pfad in APK_SIGNKEY_FILE"
+  elif [ ! -r "$APK_SIGNKEY_FILE" ]; then
+    echo "privater apk-Schluessel $APK_SIGNKEY_FILE (APK_SIGNKEY_FILE)"
+  elif [ -n "$(find -L "$APK_SIGNKEY_FILE" -perm /077)" ]; then
+    echo "chmod 600 $APK_SIGNKEY_FILE (der private apk-Schluessel ist fuer andere lesbar)"
+  elif ! openssl pkey -in "$APK_SIGNKEY_FILE" -passin pass: -pubout 2>/dev/null | cmp -s - "$PUB"; then
+    echo "passender privater apk-Schluessel: $APK_SIGNKEY_FILE gehoert nicht zu buildkeys/$APK_PUBKEY_FILE"
+  fi
+}
+
+# Eine Zeile fuer die Fingerabdruecke, nur mit konfiguriertem Schluessel. Ein
+# Wechsel muss den golden tree neu bauen: base-files traegt den oeffentlichen
+# Teil, sonst vertraute das Image dem alten Schluessel und der Feed waere mit
+# dem neuen signiert.
+fingerprint_apk_key ()
+{
+  [ -n "${APK_PUBKEY_FILE:-}" ] || return 0
+  echo "apk-schluessel=$(sha256sum <"$SANDBOX_DIR/buildkeys/$APK_PUBKEY_FILE" | cut -d' ' -f1)"
+}
+
+# Legt das Paar in den OpenWrt-Baum, vor dem ersten Bauschritt und vor dem
+# Start der Worker (die sehen es durch ihr Overlay). Steht es schon dort,
+# bleibt alles unberuehrt. Der oeffentliche Teil zuletzt: OpenWrts Regel
+# erzeugt ihn neu, wenn der private juenger ist.
+apk_key_install ()
+{
+  local OW="$GLUON_DIR/openwrt"
+  if ! grep -q '^BUILD_KEY_APK_SEC=' "$OW/rules.mk" 2>/dev/null; then
+    [ -z "$APK_PUBKEY_FILE" ] \
+      || echo "apk-Schluessel: dieses OpenWrt kennt kein apk, APK_PUBKEY_FILE bleibt ohne Wirkung."
+    return 0
+  fi
+
+  if [ -z "$APK_PUBKEY_FILE" ]; then
+    if [ -s "$OW/private-key.pem" ] && [ -s "$OW/public-key.pem" ]; then
+      return 0
+    fi
+    # Wenigstens ein Paar fuer alle Worker dieses Baums.
+    echo "WARNUNG: kein apk-Schluessel konfiguriert (APK_PUBKEY_FILE), der Baum bekommt ein eigenes, nirgends gesichertes Paar." >&2
+    command -v openssl >/dev/null 2>&1 || return 0
+    rm -f -- "$OW/private-key.pem" "$OW/public-key.pem"
+    ( umask 077 && openssl ecparam -name prime256v1 -genkey -noout -out "$OW/private-key.pem" ) \
+      && openssl pkey -in "$OW/private-key.pem" -pubout -out "$OW/public-key.pem" \
+      || abort "apk-Schluessel liess sich nicht erzeugen."
+    return 0
+  fi
+
+  local PUB="$SANDBOX_DIR/buildkeys/$APK_PUBKEY_FILE"
+  if ! cmp -s -- "$APK_SIGNKEY_FILE" "$OW/private-key.pem" || ! cmp -s -- "$PUB" "$OW/public-key.pem"; then
+    rm -f -- "$OW/private-key.pem" "$OW/public-key.pem"
+    install -m 600 -- "$APK_SIGNKEY_FILE" "$OW/private-key.pem" \
+      && install -m 644 -- "$PUB" "$OW/public-key.pem" \
+      || abort "apk-Schluessel liess sich nicht nach $OW kopieren."
+  fi
+  echo "apk-Schluessel: buildkeys/$APK_PUBKEY_FILE"
+}
+
 preflight_check ()
 {
   local -a FEHLT=()
@@ -977,6 +1074,11 @@ preflight_check ()
     [ -r "$SANDBOX_DIR/buildkeys/$SIGNKEY_FILE" ] \
       || FEHLT+=( "Signaturschluessel buildkeys/$SIGNKEY_FILE (SIGNKEY_FILE)" )
   fi
+
+  # apk-Schluessel: jetzt pruefen, nicht erst nach Stunden beim Feed-Index.
+  local APK_MANGEL
+  APK_MANGEL="$(apk_key_problem)"
+  [ -z "$APK_MANGEL" ] || FEHLT+=( "$APK_MANGEL" )
 
   # Der Collector ist ein Python-Skript. Ohne python3 ohne Metriken.
   if [ "$METRICS" = true ] && ! command -v python3 >/dev/null 2>&1; then
@@ -1663,6 +1765,7 @@ build_fingerprint ()
       fi
     done
     fingerprint_patchrepos_local
+    fingerprint_apk_key
 
     # Editorsicherungen ("modules~") liegen mit im Baum, gehen aber nicht in den
     # Bau ein. Sortiert, damit die Reihenfolge nicht vom Dateisystem abhaengt.
@@ -1706,6 +1809,7 @@ fingerprint_details ()
     fi
   done
   fingerprint_patchrepos_local
+  fingerprint_apk_key
   find -L "$SANDBOX_DIR/templates" "$SANDBOX_DIR/patches" \
        -type f  ! -name '*~'  -print0 \
     | sort --zero-terminated \
@@ -2172,6 +2276,8 @@ prepare_gluon_tree ()
   net_retry "make update" "$MAKE_CMD" \
     || abort "\"make update\" gescheitert."
 
+  apk_key_install
+
   # Gluons "make clean" gilt je Target, es muss also fuer jedes einzeln laufen.
   #
   # Targets, die erst ein post-update-Patch registriert (bei uns
@@ -2519,7 +2625,9 @@ PYEOF
   grep '^WARNUNG' "$OUT" | sed 's/^/  /' || true
 }
 
-# Sammelt die opkg-Feeds aus bin/packages/<arch>/ ein.
+# Sammelt die Paketfeeds aus bin/packages/<arch>/ ein: opkg (Packages.gz) oder
+# ab OpenWrt 25.12 apk (packages.adb). Das Verzeichnis heisst in beiden Faellen
+# opkg-<gluon>: signup, Firmwareserver und site.conf kennen es unter dem Namen.
 #
 # Gluons scripts/copy_output.lua nimmt allein bin/targets/<target>/packages mit,
 # also den Target-Baum mit den Kernelmodulen, und das auch nur bei einem Lauf
@@ -2544,8 +2652,9 @@ PYEOF
 # ihre je eigene Paketauswahl, und beim Zusammenkopieren gaebe der letzte den
 # Ton an. Die ipk-Dateien der anderen blieben liegen, waeren aber nicht mehr
 # indiziert. Ein Neuerzeugen des Index scheidet aus: die Knoten pruefen
-# Signaturen (option check_signature in /etc/opkg.conf), und Packages.sig traegt
-# unseren Bau-Schluessel. Also lieber ein paar Megabyte doppelt.
+# Signaturen (opkg: option check_signature in /etc/opkg.conf, Packages.sig;
+# apk: immer, die Signatur steckt in packages.adb), und die traegt unseren
+# Bau-Schluessel. Also lieber ein paar Megabyte doppelt.
 collect_opkg_feeds ()
 {
   local TARGET="$1"
@@ -2580,7 +2689,7 @@ collect_opkg_feeds ()
   local arch_dir feed
 
   if [ ! -d "$SRC" ]; then
-    echo "  bin/packages fehlt - keine opkg-Feeds einzusammeln."
+    echo "  bin/packages fehlt - keine Paketfeeds einzusammeln."
     return 0
   fi
 
@@ -2589,17 +2698,17 @@ collect_opkg_feeds ()
 
     for feed in "$arch_dir"*/; do
       [ -d "$feed" ] || continue
-      # Ohne Index ist das Verzeichnis fuer opkg wertlos.
-      [ -f "$feed/Packages.gz" ] || continue
+      # Ohne Index ist das Verzeichnis fuer opkg und apk wertlos.
+      [ -f "$feed/Packages.gz" ] || [ -f "$feed/packages.adb" ] || continue
 
       mkdir -p "$DEST"
       cp -r "$feed" "$DEST/" \
-        || abort "opkg-Feed $feed liess sich nicht nach $DEST kopieren."
+        || abort "Paketfeed $feed liess sich nicht nach $DEST kopieren."
     done
   done
 
   if [ -d "$DEST" ]; then
-    echo "  opkg-Feeds nach images/running/opkg-$GLUON_BRANCH_LABEL/gluon-$SBRANCH/$BINDIR: $(ls "$DEST" | tr '\n' ' ')"
+    echo "  Paketfeeds nach images/running/opkg-$GLUON_BRANCH_LABEL/gluon-$SBRANCH/$BINDIR: $(ls "$DEST" | tr '\n' ' ')"
   fi
 }
 
@@ -3601,6 +3710,9 @@ build_parallel ()
   # prepare ohne Download (GOLDEN_COMPILE=false) gibt es es auf einem frischen
   # Baum noch nicht.
   mkdir -p -- "$GLUON_DIR/openwrt/dl"
+
+  # Auch bei wiederverwendetem golden tree, dort lief kein prepare.
+  apk_key_install
 
   run_parallel
 }

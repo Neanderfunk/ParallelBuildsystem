@@ -47,7 +47,9 @@ lauf () {
     run_build_step () { printf "golden:%s/%s:%s " "$1" "$2" "$BUILD_PHASE" >&3; }
     status_clear () { :; }
     write_run_origin () { :; }
-    run_parallel () { [ -d "$GLUON_DIR/openwrt/dl" ] && printf "parallel" >&3 || printf "parallel-ohne-dl" >&3; }
+    apk_key_install () { APK_DA=ja; }
+    run_parallel () { [ "${APK_DA:-}" = ja ] || printf "ohne-apk-schluessel " >&3
+                      [ -d "$GLUON_DIR/openwrt/dl" ] && printf "parallel" >&3 || printf "parallel-ohne-dl" >&3; }
     build_parallel >/dev/null
   ' 3>&1)"
   FP="$(cat "$D/golden.fingerprint" 2>/dev/null || echo -)"
