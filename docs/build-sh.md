@@ -245,6 +245,16 @@ openssl pkey -in privat.pem -pubout -out oeffentlich.pem
   Baum. Ein OpenWrt mit opkg ignoriert beide Werte.
 - Test: `tests/apk-schluessel.sh`
 
+### Erzeugte Vorlagen
+
+Wer eine Vorlage per Skript aus anderen Dateien erzeugt, kann eine
+Prüfsummendatei `templates/<name>.sha256` daneben legen (Format von
+`sha256sum`, Pfade ab dem Konfigurationsverzeichnis) und darin Eingaben und
+Ergebnis nennen. Passt eine Datei nicht mehr, bricht build.sh in der
+Vorabprüfung ab und nennt sie. Ohne die Datei ändert sich nichts. Anlass: Am
+25.12.2026 stand eine Korrektur nur in der Eingabe, und ein voller Lauf baute
+ohne sie. Test: `tests/erzeugte-vorlagen.sh`
+
 ---
 
 ## 4. Ablauf eines Laufs

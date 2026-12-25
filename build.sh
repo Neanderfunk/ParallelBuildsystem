@@ -1054,6 +1054,27 @@ apk_key_install ()
   echo "apk-Schluessel: buildkeys/$APK_PUBKEY_FILE"
 }
 
+# Erzeugte Vorlagen: Liegt neben den Templates eine Pruefsummendatei
+# (templates/<name>.sha256, Format von sha256sum, Pfade ab dem
+# Konfigurationsverzeichnis), muessen alle genannten Dateien dazu passen. Wer
+# eine Vorlage aus anderen Dateien erzeugt, schreibt sie mit und nennt darin
+# Eingaben und Ergebnis. Sonst baut ein Lauf still den alten Stand: Am
+# 25.12.2026 stand eine Korrektur nur in der Eingabe, und das fiel erst nach
+# einem vollen Lauf am fertigen Image auf.
+#
+# Eine Zeile je Mangel, ohne Pruefsummendatei nichts.
+generated_templates_problem ()
+{
+  local SUMMEN ANDERS
+  for SUMMEN in "$SANDBOX_DIR"/templates/*.sha256; do
+    [ -f "$SUMMEN" ] || continue
+    ANDERS="$(cd "$SANDBOX_DIR" && LC_ALL=C sha256sum -c --quiet --strict -- "$SUMMEN" 2>/dev/null)" && continue
+    # "<datei>: FAILED" bzw. "<datei>: FAILED open or read"
+    ANDERS="$(printf '%s\n' "$ANDERS" | sed -n 's/: FAILED.*$//p' | head -n 5 | paste -sd ' ')"
+    echo "aktuelle Fassung von templates/$(basename "$SUMMEN" .sha256)/: geaendert seit dem Erzeugen: ${ANDERS:-(Pruefsummendatei unlesbar)}. Neu erzeugen und einchecken"
+  done
+}
+
 preflight_check ()
 {
   local -a FEHLT=()
@@ -1063,7 +1084,7 @@ preflight_check ()
   # aufrufen.
   for WERKZEUG in git make patch sed grep awk find xargs cp rsync sort tee \
                   date stat mktemp gzip sha256sum getconf sync df tail \
-                  getent timeout; do
+                  getent timeout paste; do
     command -v "$WERKZEUG" >/dev/null 2>&1 || FEHLT+=( "$WERKZEUG" )
   done
 
@@ -1079,6 +1100,11 @@ preflight_check ()
   local APK_MANGEL
   APK_MANGEL="$(apk_key_problem)"
   [ -z "$APK_MANGEL" ] || FEHLT+=( "$APK_MANGEL" )
+
+  local VORLAGE_MANGEL
+  while IFS= read -r VORLAGE_MANGEL; do
+    [ -z "$VORLAGE_MANGEL" ] || FEHLT+=( "$VORLAGE_MANGEL" )
+  done < <(generated_templates_problem)
 
   # Der Collector ist ein Python-Skript. Ohne python3 ohne Metriken.
   if [ "$METRICS" = true ] && ! command -v python3 >/dev/null 2>&1; then
