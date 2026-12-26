@@ -2694,7 +2694,7 @@ PYEOF
 }
 
 # Geraeteliste fuer Menschen, zum Verlinken in den Release Notes (adorfer
-# 26.12.2026): Modell, Auto-Update, Target. Gleich nach dem Bau jedes Targets,
+# 26.12.2026): Modell, Hinweis, Target. Gleich nach dem Bau jedes Targets,
 # weil OpenWrts tmp/.targetinfo (lesbare Namen) im Parallelbetrieb im Overlay
 # des Workers liegt. write_device_list fasst am Ende der Domain zusammen.
 # Nur Beiwerk: Ein Fehler hier haelt den Bau nicht auf.

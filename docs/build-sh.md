@@ -513,7 +513,7 @@ build-times.csv                     Zeiten aller Läufe
 | `site/build-<t>.log.gz` | nur während des Laufs: fertige Targets vor dem Abschluss |
 | `site/prepare.log` | Patch- und Update-Protokoll |
 | `site/build-info.txt` | Release, Domain, Bauzeit der Domain, Lauf von–bis, Host, Aufruf, Commits von Firmware-Repo, Gluon, Modulen und Patch-Repos (Soll vs. Ist), Kernel- und WLAN-Treiberversionen der gebauten Targets |
-| `site/geraete-<version>.md` | Geräteliste für Menschen: Modell, Auto-Update, Hinweis, Target, nach Hersteller. Zum Kopieren nach `docs/` im Firmware-Repo und Verlinken in den Release Notes. Der Text darüber kommt aus `docs/geraeteliste-kopf.md` im Firmware-Repo (`{VERSION}` wird ersetzt, ohne die Datei fehlt nur der Text). Fehlen die Angaben zu einem Target, gibt es keine Liste und eine Zeile im Log. `scripts/geraeteliste.py`, Test: `tests/geraeteliste.sh` |
+| `site/geraete-<version>.md` | Geräteliste für Menschen: Modell, Hinweis (baugleich, kein Auto-Update, eingeschränkt), Target, nach Hersteller. Zum Kopieren nach `docs/` im Firmware-Repo und Verlinken in den Release Notes. Der Text darüber kommt aus `docs/geraeteliste-kopf.md` im Firmware-Repo (`{VERSION}` wird ersetzt, ohne die Datei fehlt nur der Text). Fehlen die Angaben zu einem Target, gibt es keine Liste und eine Zeile im Log. `scripts/geraeteliste.py`, Test: `tests/geraeteliste.sh` |
 | `build-times.csv` | `run_id,timestamp,epoch,build_order,phase,template,site_code,target,seconds,note`; Phasen `run_start`, `prepare`, `download` (je Worker, 7.3), `build`, `finalize`, `run_end` |
 | `.overlays/<target>.log` | Ausgabe eines Workers |
 | `detached.log` | Konsolenausgabe, nur bei `--detach` ohne tmux und screen |

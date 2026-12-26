@@ -85,10 +85,10 @@ record_device_list x86-64 m s > /dev/null
 write_device_list "$I/site" broken m s > /dev/null
 pruefe "Kopf mit Version" "$(grep -c "^Kopf $SBRANCH\$" "$L")" 1
 pruefe "Zahlen" "$(grep -o '^4 Modelle, 3 Images' "$L")" "4 Modelle, 3 Images"
-pruefe "ohne Manifest-Eintrag, broken" "$(grep '^| EX6150' "$L")" "| EX6150 v2 | nein | eingeschränkt | ath79-generic |"
-pruefe "baugleiches Modell" "$(grep '^| B1' "$L")" "| B1 | nein | baugleich mit NETGEAR EX6150 v2, eingeschränkt | ath79-generic |"
-pruefe "Pluszeichen im Image, Strich im Namen" "$(grep '^| Plus' "$L")" "| Plus/Eins | ja |  | ath79-generic |"
-pruefe "x86 mit eigenem Namen" "$(grep '^| 64 Bit' "$L")" "| 64 Bit | ja |  | x86-64 |"
+pruefe "ohne Manifest-Eintrag, broken" "$(grep '^| EX6150' "$L")" "| EX6150 v2 | kein Auto-Update, eingeschränkt | ath79-generic |"
+pruefe "baugleiches Modell" "$(grep '^| B1' "$L")" "| B1 | baugleich mit NETGEAR EX6150 v2, kein Auto-Update, eingeschränkt | ath79-generic |"
+pruefe "Pluszeichen im Image, Strich im Namen" "$(grep '^| Plus' "$L")" "| Plus/Eins |  | ath79-generic |"
+pruefe "x86 mit eigenem Namen" "$(grep '^| 64 Bit' "$L")" "| 64 Bit |  | x86-64 |"
 pruefe "anderes Target bleibt aussen vor" "$(grep -c Falsches "$L" || true)" 0
 
 rm "$G/openwrt/tmp/.targetinfo"

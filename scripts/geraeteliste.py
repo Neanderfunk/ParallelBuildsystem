@@ -13,7 +13,7 @@
 
 Quellen: Gluons Target-Dateien (Image-Name, OpenWrt-Profil, broken), OpenWrts
 tmp/.targetinfo (lesbare Namen, auch die baugleicher Modelle), die fertigen
-Images und das Manifest (Auto-Update).
+Images und das Manifest (wer dort fehlt, bekommt kein Auto-Update).
 """
 import argparse
 import collections
@@ -127,9 +127,11 @@ def liste(a):
         hinweis = []
         if gleich:
             hinweis.append('baugleich mit ' + gleich)
+        if g['image'] not in manifest:
+            hinweis.append('kein Auto-Update')
         if g['broken']:
             hinweis.append('eingeschränkt')
-        gruppen[name[h]].append((m, g['target'], 'ja' if g['image'] in manifest else 'nein', ', '.join(hinweis)))
+        gruppen[name[h]].append((m, g['target'], ', '.join(hinweis)))
 
     aus = ['# Geräteliste ' + a.version, '']
     if a.kopf and os.path.isfile(a.kopf):
@@ -137,9 +139,9 @@ def liste(a):
             aus += [f.read().rstrip('\n').replace('{VERSION}', a.version), '']
     aus += ['%d Modelle, %d Images. Automatisch aus dem Build erzeugt.' % (len(zeilen), len(geraete)), '']
     for h in sorted(gruppen, key=lambda x: (x == PC, x.lower())):
-        aus += ['## ' + h, '', '| Modell | Auto-Update | Hinweis | Target |', '|---|---|---|---|']
-        aus += ['| %s | %s | %s | %s |' % (zelle(m), auto, zelle(hin), t)
-                for m, t, auto, hin in sorted(set(gruppen[h]), key=lambda x: (x[0].lower(), x[1]))]
+        aus += ['## ' + h, '', '| Modell | Hinweis | Target |', '|---|---|---|']
+        aus += ['| %s | %s | %s |' % (zelle(m), zelle(hin), t)
+                for m, t, hin in sorted(set(gruppen[h]), key=lambda x: (x[0].lower(), x[1]))]
         aus.append('')
     je_target = collections.Counter(g['target'] for g in geraete.values())
     aus += ['## Targets', '', '| Target | Images |', '|---|---:|']
