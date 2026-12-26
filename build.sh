@@ -2486,6 +2486,7 @@ build_site_target ()
 
   collect_opkg_feeds "$TARGET"
   check_overlay_headroom "$TARGET" "$TEMPLATE_NAME" "$SITE_CODE"
+  record_device_list "$TARGET" "$TEMPLATE_NAME" "$SITE_CODE"
   report_rootfs_size "$TARGET" "$TEMPLATE_NAME" "$SITE_CODE"
   report_openwrt_config "$TARGET" "$TEMPLATE_NAME" "$SITE_CODE"
   report_kernel_versions "$TARGET" "$TEMPLATE_NAME" "$SITE_CODE"
@@ -2692,6 +2693,56 @@ PYEOF
   grep '^WARNUNG' "$OUT" | sed 's/^/  /' || true
 }
 
+# Geraeteliste fuer Menschen, zum Verlinken in den Release Notes (adorfer
+# 26.12.2026): Modell, Auto-Update, Target. Gleich nach dem Bau jedes Targets,
+# weil OpenWrts tmp/.targetinfo (lesbare Namen) im Parallelbetrieb im Overlay
+# des Workers liegt. write_device_list fasst am Ende der Domain zusammen.
+# Nur Beiwerk: Ein Fehler hier haelt den Bau nicht auf.
+device_list_part ()
+{
+  printf '%s' "$SANDBOX_DIR/images/running/buildinfo/geraete-$1-$2-$3.json"
+}
+
+record_device_list ()
+{
+  local TARGET="$1" TEMPLATE_NAME="$2" SITE_CODE="$3"
+  local OUT
+  OUT="$(device_list_part "$TEMPLATE_NAME" "$SITE_CODE" "$TARGET")"
+
+  mkdir -p "$(dirname "$OUT")"
+  "$BUILDSYS_DIR/scripts/geraeteliste.py" erfassen \
+    --gluon "$SANDBOX_DIR/gluon" --target "$TARGET" \
+    --images "$SANDBOX_DIR/images/running/$TEMPLATE_NAME/$SITE_CODE" \
+    --version "$SBRANCH" --lua "$SANDBOX_DIR/gluon/openwrt/staging_dir/hostpkg/bin/lua" \
+    --aus "$OUT" \
+    || { echo "  Geraeteliste $TARGET: fehlgeschlagen, uebersprungen."; rm -f -- "$OUT"; }
+  return 0
+}
+
+# Schreibt site/geraete-<version>.md. Fehlt ein Target, gibt es keine Liste:
+# eine lueckenhafte saehe aus wie eine vollstaendige.
+write_device_list ()
+{
+  local SITE_IMAGE_DIR="$1" RELBRANCH="$2" TEMPLATE_NAME="$3" SITE_CODE="$4"
+  local T P
+  local -a PARTS=()
+
+  for T in "${BUILD_TARGETS[@]}"; do
+    P="$(device_list_part "$TEMPLATE_NAME" "$SITE_CODE" "$T")"
+    if [ ! -s "$P" ]; then
+      echo "Geraeteliste: Angaben zu $T fehlen, keine Liste geschrieben."
+      return 0
+    fi
+    PARTS+=( "$P" )
+  done
+  "$BUILDSYS_DIR/scripts/geraeteliste.py" liste \
+    --manifest "$SANDBOX_DIR/images/running/$TEMPLATE_NAME/$SITE_CODE/sysupgrade/$RELBRANCH.manifest" \
+    --version "$SBRANCH" --kopf "$SANDBOX_DIR/docs/geraeteliste-kopf.md" \
+    --aus "$SITE_IMAGE_DIR/geraete-$SBRANCH.md" "${PARTS[@]}" \
+    || echo "Geraeteliste: fehlgeschlagen, uebersprungen."
+  return 0
+}
+
 # Sammelt die Paketfeeds aus bin/packages/<arch>/ ein: opkg (Packages.gz) oder
 # ab OpenWrt 25.12 apk (packages.adb). Das Verzeichnis heisst in beiden Faellen
 # opkg-<gluon>: signup, Firmwareserver und site.conf kennen es unter dem Namen.
@@ -2840,6 +2891,7 @@ finalize_site ()
   fi
 
   write_build_info "$SITE_IMAGE_DIR" "$RELBRANCH" "$TEMPLATE_NAME" "$SITE_CODE"
+  write_device_list "$SITE_IMAGE_DIR" "$RELBRANCH" "$TEMPLATE_NAME" "$SITE_CODE"
 }
 
 

@@ -352,6 +352,7 @@ ohne sie. Test: `tests/erzeugte-vorlagen.sh`
 - Site-Konfiguration, build.sh, die drei Konfigurationen, prepare.log ins
   Site-Verzeichnis
 - `build-info.txt` (Herkunft, siehe 6)
+- `geraete-<version>.md` (Geräteliste für die Release Notes, siehe 6)
 - `build.log.gz` aus den Target-Logs (Targetreihenfolge) + Finalize-Log,
   Einzelteile erst nach dem Zustand `finalize` weg
 - Seriell mit `BUILD_ORDER=domain`: direkt nach der Domain; sonst am Ende
@@ -512,6 +513,7 @@ build-times.csv                     Zeiten aller Läufe
 | `site/build-<t>.log.gz` | nur während des Laufs: fertige Targets vor dem Abschluss |
 | `site/prepare.log` | Patch- und Update-Protokoll |
 | `site/build-info.txt` | Release, Domain, Bauzeit der Domain, Lauf von–bis, Host, Aufruf, Commits von Firmware-Repo, Gluon, Modulen und Patch-Repos (Soll vs. Ist), Kernel- und WLAN-Treiberversionen der gebauten Targets |
+| `site/geraete-<version>.md` | Geräteliste für Menschen: Modell, Auto-Update, Hinweis, Target, nach Hersteller. Zum Kopieren nach `docs/` im Firmware-Repo und Verlinken in den Release Notes. Der Text darüber kommt aus `docs/geraeteliste-kopf.md` im Firmware-Repo (`{VERSION}` wird ersetzt, ohne die Datei fehlt nur der Text). Fehlen die Angaben zu einem Target, gibt es keine Liste und eine Zeile im Log. `scripts/geraeteliste.py`, Test: `tests/geraeteliste.sh` |
 | `build-times.csv` | `run_id,timestamp,epoch,build_order,phase,template,site_code,target,seconds,note`; Phasen `run_start`, `prepare`, `download` (je Worker, 7.3), `build`, `finalize`, `run_end` |
 | `.overlays/<target>.log` | Ausgabe eines Workers |
 | `detached.log` | Konsolenausgabe, nur bei `--detach` ohne tmux und screen |
@@ -527,6 +529,7 @@ build-times.csv                     Zeiten aller Läufe
 | `buildinfo/kernel-<template>-<site>-<target>.txt` | Kernel- und WLAN-Treiberversionen aus dem OpenWrt-Manifest, gleich nach dem Bau abgelegt; daraus entsteht der Abschnitt in `build-info.txt` |
 | `buildinfo/rootfs-<template>-<site>-<target>.txt` | Größe von `root.orig-*`, Zahl und Summe der Geräte-Rootfs, die 25 größten Dateien (Diagnose, 7.9c) |
 | `buildinfo/overlay-<template>-<site>-<target>.txt` | freier Overlay-Platz je Gerät nach dem Bau, Warnung bei knappen Geräten (braucht python3) |
+| `buildinfo/geraete-<template>-<site>-<target>.json` | gebaute Geräte des Targets mit lesbaren Namen, gleich nach dem Bau erfasst; daraus entsteht `site/geraete-<version>.md` |
 
 - Kontrolle eines Laufs: Zahl der `build`-Zeilen je `run_id` gegen `steps`
   aus `run_start`; ohne `run_end` wurde hart abgeschossen.
