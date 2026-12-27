@@ -261,7 +261,10 @@ ohne sie. Test: `tests/erzeugte-vorlagen.sh`
 
 ### 4.1 Start
 
-1. Optionen trennen, cwd prüfen, die drei Konfigurationen laden
+1. Optionen trennen, cwd prüfen, Benutzer prüfen, die drei Konfigurationen
+   laden. Der Bau läuft nur als der Benutzer, dem der Checkout der
+   Konfiguration gehört, und nie als root. Sonst bricht er ab, bevor er etwas
+   schreibt, auch mit `--detach` (Test: `tests/benutzer.sh`)
 2. `resolve_workers` (`auto` → Zahl), bei `WORKERS` ≥ 2 → `BUILD_ORDER=parallel`
 3. `preflight_check` – **alle** Mängel auf einmal, in zwei Sorten:
    - **für den Bau nötig → Abbruch:** git make patch sed grep awk find xargs

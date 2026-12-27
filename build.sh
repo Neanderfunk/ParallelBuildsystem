@@ -1054,6 +1054,29 @@ apk_key_install ()
   echo "apk-Schluessel: buildkeys/$APK_PUBKEY_FILE"
 }
 
+# Der Bau laeuft als der Benutzer, dem das Konfigurationsverzeichnis gehoert,
+# nie als root. root kaeme durch die ganze Vorabpruefung und hinterliesse in
+# gluon/, images/ und assembled/ Dateien, an denen der naechste Lauf des
+# Baubenutzers scheitert. OpenWrt selbst bricht als root erst beim Bau der
+# Host-Werkzeuge ab (configure von GNU tar), mit schon gebauten Werkzeugen gar
+# nicht. Der Name des Benutzers ist nicht festgelegt, es zaehlt der Eigentuemer
+# des Checkouts, wie in scripts/bau.
+#
+# Gibt den Mangel aus, sonst nichts.
+build_user_problem ()
+{
+  local ZIEL="$SANDBOX_DIR" EIGNER
+  [ ! -e "$SANDBOX_DIR/.git" ] || ZIEL="$SANDBOX_DIR/.git"
+  EIGNER="$(stat -c %U -- "$ZIEL")"
+  if [ "$EIGNER" = root ]; then
+    echo "$ZIEL gehoert root. Der Bau laeuft nicht als root, der Baum muss dem Baubenutzer gehoeren."
+  elif [ "$(id -u)" = 0 ]; then
+    echo "build.sh laeuft nicht als root. $ZIEL gehoert $EIGNER, als $EIGNER starten."
+  elif [ ! -O "$ZIEL" ]; then
+    echo "$ZIEL gehoert $EIGNER, nicht $(id -un). Als $EIGNER starten."
+  fi
+}
+
 # Erzeugte Vorlagen: Liegt neben den Templates eine Pruefsummendatei
 # (templates/<name>.sha256, Format von sha256sum, Pfade ab dem
 # Konfigurationsverzeichnis), muessen alle genannten Dateien dazu passen. Wer
@@ -4572,6 +4595,13 @@ BUILD_COMMAND_LINE="${BUILD_COMMAND_LINE% }"
 # 'templates/...'" zu scheitern.
 if [ ! -d "$SANDBOX_DIR/templates" ] || [ ! -d "$SANDBOX_DIR/patches" ]; then
   abort "build.sh muss aus einem Konfigurationsverzeichnis gestartet werden (einem mit templates/ und patches/, etwa einem Clone von Neanderfunk/FirmwareConfigs; examples/ allein genuegt nicht), das aktuelle ist $PWD. Von dort als <Pfad-zum-ParallelBuildsystem>/build.sh aufrufen."
+fi
+
+# Vor --detach und bevor irgendetwas geschrieben wird. Die Worker starten aus
+# dem geprueften Hauptprozess.
+if [ -z "$WORKER_TARGET" ]; then
+  BENUTZER_MANGEL="$(build_user_problem)"
+  [ -z "$BENUTZER_MANGEL" ] || abort "$BENUTZER_MANGEL"
 fi
 
 if [ "$DETACH" = true ] && [ -z "$WORKER_TARGET" ]; then
