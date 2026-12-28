@@ -29,8 +29,10 @@
 # Was oben eingestellt wird: Zielserver, Bauverzeichnis und Branch. Die
 # auskommentierten Zeilen sind die ueblichen Alternativen.
 #
-# Multidomain (--multi): Bauverzeichnis firmware2025.1.x-multi. Die Liste
-# unten gilt dann nicht, sondern die Varianten unter images-<epoche>/
+# Multidomain (--multi): Bauverzeichnis ist der Baum firmware*-multi, in dem
+# man beim Aufruf steht, sonst firmware2025.1.x-multi; --baum geht vor. Bis
+# 29.12.2026 galt immer 2025.1, auch beim Aufruf aus dem Baum von 2026.1. Die
+# Liste unten gilt dann nicht, sondern die Varianten unter images-<epoche>/
 # multidomain/ (ffnef-multi, ffnef-multi-key). Die erste nimmt packages/ und
 # opkg-*/ mit. Der Branch kommt aus dem Manifest des Laufs (sysupgrade/
 # <branch>.manifest), --branch nur, wenn dort mehr als eines liegt. Namen
@@ -63,6 +65,8 @@
 set -u
 
 hier=$(cd "$(dirname "$0")" && pwd)
+# Fuer Tests ueberschreibbar.
+heim=${SIGNUP_HEIM:-/home/build}
 
 nur=""
 ab=""
@@ -191,7 +195,15 @@ if [ "$multi" = 1 ] && [ "$sackgasse" = 1 ]; then
     echo "--multi und --sackgasse schliessen sich aus." >&2
     exit 2
 fi
-[ "$multi" = 1 ] && buildtree=firmware2025.1.x-multi
+if [ "$multi" = 1 ]; then
+    buildtree=firmware2025.1.x-multi
+    # Wer in einem Multi-Baum steht, meint diesen.
+    case "$PWD/" in
+        "$heim"/firmware*-multi/*)
+            buildtree=${PWD#"$heim"/}
+            buildtree=${buildtree%%/*} ;;
+    esac
+fi
 if [ "$sackgasse" = 1 ]; then
     buildtree=sackgasse2021.x
     flavour=sackgasse
@@ -199,7 +211,7 @@ fi
 [ -n "$baum_opt" ] && buildtree=$baum_opt
 
 # Fuer Tests ueberschreibbar; im Betrieb bleibt es beim Pfad unter /home/build.
-images="${SIGNUP_IMAGES:-/home/build/$buildtree/images}"
+images="${SIGNUP_IMAGES:-$heim/$buildtree/images}"
 cd "$images" || { echo "kein Bauverzeichnis $images" >&2; exit 1; }
 
 if [ -n "$lauf_opt" ]; then
